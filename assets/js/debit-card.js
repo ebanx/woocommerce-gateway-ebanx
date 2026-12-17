@@ -6,12 +6,18 @@ EBANX.config.setPublishableKey(wc_ebanx_params.key);
 
 jQuery( function($) {
 	var wc_ebanx_form = {
+		isSubmitting: false,
+
 		init: function( form ) {
 			this.form = form;
 
 			$(this.form)
 				.on('click', '#place_order', this.onSubmit)
 				.on('submit checkout_place_order_ebanx-debit-card');
+
+			$(document.body).on('checkout_error', function () {
+				wc_ebanx_form.isSubmitting = false;
+			});
 
 			$(document)
 				.on(
@@ -45,7 +51,7 @@ jQuery( function($) {
 		onError: function (e, res) {
       		wc_ebanx_form.removeErrors();
 
-			$('#ebanx-debit-cart-form').prepend('<p class="woocommerce-error">' + (res.response.error.err.message || 'Some error happened. Please, verify the data of your debit card and try again.') + '</p>');
+			$('#ebanx-debit-cart-form').prepend($('<p class="woocommerce-error"></p>').text(res.response.error.err.message || 'Some error happened. Please, verify the data of your debit card and try again.'));
 
 			$('body, html').animate({
 				scrollTop: $('#ebanx-debit-cart-form').find('.woocommerce-error').offset().top - 20
@@ -58,13 +64,35 @@ jQuery( function($) {
 		  $('.woocommerce-error, .ebanx_debit_token').remove();
 		},
 
+		getCountry: function () {
+			return ($('#billing_country, input[name*="billing_country"]').val() || (typeof wc_ebanx_params !== 'undefined' && wc_ebanx_params.billing_country) || '').toLowerCase();
+		},
+
+		appendHiddenInput: function (name, value) {
+			wc_ebanx_form.form.append($('<input>', {
+				type: 'hidden',
+				name: name,
+				id: name,
+				value: value == null ? '' : String(value)
+			}));
+		},
+
 		onSubmit: function (e) {
-      		wc_ebanx_form.removeHiddenInputs();
+			if (!wc_ebanx_form.isEBANXPaymentMethod()) {
+				wc_ebanx_form.removeHiddenInputs();
+				return;
+			}
 
 			if (wc_ebanx_form.isEBANXPaymentMethod()) {
 				e.preventDefault();
 				e.stopPropagation();
 				e.stopImmediatePropagation();
+
+				if (wc_ebanx_form.isSubmitting) {
+					return;
+				}
+				wc_ebanx_form.isSubmitting = true;
+				wc_ebanx_form.removeHiddenInputs();
 
 				wc_ebanx_form.block();
 
@@ -72,7 +100,7 @@ jQuery( function($) {
 				var cvv       = $('#ebanx-debit-card-cvv').val();
 				var expires   = $('#ebanx-debit-card-expiry').payment('cardExpiryVal');
 				var card_name = $('#ebanx-debit-card-holder-name').val();
-				var country   = $('#billing_country, input[name*="billing_country"]').val().toLowerCase();
+				var country   = wc_ebanx_form.getCountry();
 
 				EBANX.config.setCountry(country);
 
@@ -95,18 +123,19 @@ jQuery( function($) {
 
 		onEBANXReponse: function (response) {
 			if ( response.data && (response.data.status == 'ERROR' || !response.data.token)) {
+				wc_ebanx_form.isSubmitting = false;
 				$( document ).trigger('ebanxErrorDebitCard', { response: response } );
 
         		wc_ebanx_form.removeHiddenInputs();
 			} else {
-				wc_ebanx_form.form.append('<input type="hidden" name="ebanx_debit_token" id="ebanx_debit_token" value="' + response.data.token + '"/>');
-				wc_ebanx_form.form.append('<input type="hidden" name="ebanx_masked_card_number" id="ebanx_masked_card_number" value="' + response.data.masked_card_number + '"/>');
+				wc_ebanx_form.appendHiddenInput('ebanx_debit_token', response.data.token);
+				wc_ebanx_form.appendHiddenInput('ebanx_masked_card_number', response.data.masked_card_number);
 				wc_ebanx_form.form.submit();
 			}
 		},
 
 		renderCvv: function (cvv) {
-		  wc_ebanx_form.form.append('<input type="hidden" name="ebanx_billing_cvv" id="ebanx_billing_cvv" value="' + cvv + '">');
+		  wc_ebanx_form.appendHiddenInput('ebanx_billing_cvv', cvv);
 		},
 
 		removeHiddenInputs: function () {
