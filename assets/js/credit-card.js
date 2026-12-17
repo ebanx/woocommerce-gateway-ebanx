@@ -1,6 +1,7 @@
-/* global wc_ebanx_params */
-EBANX.config.setMode(wc_ebanx_params.mode);
-EBANX.config.setPublishableKey(wc_ebanx_params.key);
+/* global wc_ebanx_params, EBANX, wc_ebanx_card_helpers */
+if (typeof EBANX !== 'undefined' && typeof wc_ebanx_params !== 'undefined' && wc_ebanx_params.mode) {
+	EBANX.prepareCastle({ mode: wc_ebanx_params.mode });
+}
 
 jQuery( function($) {
 	/**
@@ -66,7 +67,10 @@ jQuery( function($) {
 		onError: function (e, res) {
       wc_ebanx_form.removeErrors();
 
-			$('#ebanx-credit-cart-form').prepend($('<p class="woocommerce-error"></p>').text(wc_ebanx_form.getError(res.response.error.err)));
+			var err = res && res.error;
+			var country = (res && res.country) || wc_ebanx_form.getCountry();
+
+			$('#ebanx-credit-cart-form').prepend($('<p class="woocommerce-error"></p>').text(wc_ebanx_card_helpers.getError(err, country)));
 
 			$('body, html').animate({
 				scrollTop: $('#ebanx-credit-cart-form').find('.woocommerce-error').offset().top - 20
@@ -92,6 +96,12 @@ jQuery( function($) {
 			}));
 		},
 
+		handleError: function (err, country) {
+			wc_ebanx_form.isSubmitting = false;
+			$( document ).trigger('ebanxErrorCreditCard', { error: err, country: country });
+			wc_ebanx_form.removeHiddenInputs();
+		},
+
 		onSubmit: function (e) {
 			if (!wc_ebanx_form.isEBANXPaymentMethod()) {
 				wc_ebanx_form.removeHiddenInputs();
@@ -111,56 +121,103 @@ jQuery( function($) {
 
 				wc_ebanx_form.block();
 
-				var card      = $('#ebanx-card-number').val();
-				var cvv       = $('#ebanx-card-cvv').val();
+				var card      = ($('#ebanx-card-number').val() || '').replace(/\D/g, '');
+				var cvv       = ($('#ebanx-card-cvv').val() || '').trim();
 				var expires   = jQuery('#ebanx-card-expiry').payment('cardExpiryVal');
 				var card_name = $('#ebanx-card-holder-name').val() || ($('#billing_first_name').val() + ' ' + $('#billing_last_name').val());
 				var country   = wc_ebanx_form.getCountry();
         var instalments = $('#ebanx-container-new-credit-card').find('select.ebanx-instalments').val();
 
-				EBANX.config.setCountry(country);
+				try {
+					EBANX.init({
+						publicIntegrationKey: wc_ebanx_params.key,
+						country: country,
+						mode: wc_ebanx_params.mode
+					});
+				} catch (err) {
+					wc_ebanx_form.handleError(err, country);
+					return;
+				}
 
 				var cardUse = $('input[name="ebanx-credit-card-use"]:checked');
 
-				var creditcard = {
-					"card_number": parseInt(card.replace(/ /g,'')),
-					"card_name": card_name,
-					"card_due_date": (parseInt( expires['month'] ) || 0) + '/' + (parseInt( expires['year'] ) || 0),
-					"card_cvv": cvv,
-          "instalments": instalments
-				};
-
 				if (cardUse && cardUse.val() && cardUse.val() !== 'new') {
-					creditcard.token = cardUse.val();
-					creditcard.card_cvv = $(cardUse).parents('.ebanx-credit-card-option').find('.wc-credit-card-form-card-cvc').val();
-					creditcard.brand = $(cardUse).parents('.ebanx-credit-card-option').find('.ebanx-card-brand-use').val();
-					creditcard.masked_number = $(cardUse).parents('.ebanx-credit-card-option').find('.ebanx-card-masked-number-use').val();
-          creditcard.instalments = $(cardUse).parents('.ebanx-form-row').find('select.ebanx-instalments').val();
-
-					var response = {
-						data: {
-							status: 'SUCCESS',
-							token: creditcard.token,
-							card_cvv: creditcard.card_cvv,
-							payment_type_code: creditcard.brand,
-							masked_card_number: creditcard.masked_number,
-              instalments: creditcard.instalments
-						}
+					var savedCard = {
+						token: cardUse.val(),
+						card_cvv: $(cardUse).parents('.ebanx-credit-card-option').find('.wc-credit-card-form-card-cvc').val(),
+						brand: $(cardUse).parents('.ebanx-credit-card-option').find('.ebanx-card-brand-use').val(),
+						masked_number: $(cardUse).parents('.ebanx-credit-card-option').find('.ebanx-card-masked-number-use').val(),
+						instalments: $(cardUse).parents('.ebanx-form-row').find('select.ebanx-instalments').val()
 					};
 
-          wc_ebanx_form.renderInstalments(creditcard.instalments || 1);
-          wc_ebanx_form.renderCvv(creditcard.card_cvv);
+          wc_ebanx_form.renderInstalments(savedCard.instalments || 1);
+          wc_ebanx_form.renderCvv(savedCard.card_cvv);
 
-          EBANX.deviceFingerprint.setup(function (deviceId) {
-            response.data.deviceId = deviceId;
+          EBANX.deviceFingerprint.getSession()
+						.then(function (session) {
+							if (!session || !session.device_id) {
+								throw new Error('Missing device fingerprint session');
+							}
 
-            wc_ebanx_form.onEBANXReponse(response);
-          });
+							wc_ebanx_form.onEBANXReponse({
+								data: {
+									status: 'SUCCESS',
+									token: savedCard.token,
+									card_cvv: savedCard.card_cvv,
+									payment_type_code: savedCard.brand,
+									masked_card_number: savedCard.masked_number,
+									instalments: savedCard.instalments,
+									deviceId: session.device_id
+								}
+							});
+						})
+						.catch(function (err) {
+							wc_ebanx_form.handleError(err, country);
+						});
 				} else {
-          wc_ebanx_form.renderInstalments(creditcard.instalments || 1);
-          wc_ebanx_form.renderCvv(creditcard.card_cvv);
+					var dueDate = wc_ebanx_card_helpers.formatDueDate(expires);
+					if (!dueDate) {
+						wc_ebanx_form.handleError(new Error('status code "BP-DR-57"'), country);
+						return;
+					}
 
-					EBANX.card.createToken(creditcard, wc_ebanx_form.onEBANXReponse);
+          wc_ebanx_form.renderInstalments(instalments || 1);
+          wc_ebanx_form.renderCvv(cvv);
+
+					Promise.all([
+						EBANX.cardTokenizer.tokenize({
+							card: {
+								holderName: card_name,
+								number: card,
+								cvv: cvv,
+								dueDate: dueDate
+							},
+							countryCode: country,
+							paymentTypeCode: 'creditcard'
+						}),
+						EBANX.deviceFingerprint.getSession()
+					])
+						.then(function (results) {
+							var tokenized = results[0];
+							var session = results[1];
+
+							if (!session || !session.device_id) {
+								throw new Error('Missing device fingerprint session');
+							}
+
+							wc_ebanx_form.onEBANXReponse({
+								data: {
+									status: 'SUCCESS',
+									token: tokenized.token,
+									payment_type_code: tokenized.payment_type_code,
+									masked_card_number: wc_ebanx_card_helpers.maskCardNumber(card),
+									deviceId: session.device_id
+								}
+							});
+						})
+						.catch(function (err) {
+							wc_ebanx_form.handleError(err, country);
+						});
 				}
 			}
 		},
@@ -177,8 +234,9 @@ jQuery( function($) {
 		},
 
 		onEBANXReponse: function (response) {
-			if ( response.data && (response.data.status == 'ERROR' || !response.data.token)) {
-				wc_ebanx_form.isSubmitting = false;
+			wc_ebanx_form.isSubmitting = false;
+
+			if ( response.data && (response.data.status == 'ERROR' || !response.data.token || !response.data.deviceId)) {
 				$( document ).trigger('ebanxErrorCreditCard', { response: response } );
 
         wc_ebanx_form.removeHiddenInputs();
@@ -207,15 +265,6 @@ jQuery( function($) {
       $('#ebanx_device_fingerprint').remove();
       $('#ebanx_billing_instalments').remove();
       $('#ebanx_billing_cvv').remove();
-    },
-
-    getError: function (error) {
-      if ( error.message ) {
-        return error.message;
-      }
-      EBANX.errors.InvalidValueFieldError( error.status_code );
-
-      return EBANX.errors.message || 'Some error happened. Please, verify the data of your credit card and try again.';
     }
 	};
 

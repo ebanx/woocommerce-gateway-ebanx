@@ -51,7 +51,9 @@ class WC_EBANX_Debit_Card_Gateway extends WC_EBANX_New_Gateway {
 	public function checkout_assets() {
 		if ( is_checkout() ) {
 			wp_enqueue_script( 'wc-debit-card-form' );
-			wp_enqueue_script( 'woocommerce_ebanx_debit', plugins_url( 'assets/js/debit-card.js', WC_EBANX::DIR ), array( 'jquery-payment' ), WC_EBANX::get_plugin_version(), true );
+			wp_enqueue_script( 'ebanx', 'https://ebanx-js.ebanx.com/latest/dist/ebanx.min.js', '', null, true );
+			wp_enqueue_script( 'woocommerce_ebanx_card_helpers', plugins_url( 'assets/js/card-helpers.js', WC_EBANX::DIR ), array(), WC_EBANX::get_plugin_version(), true );
+			wp_enqueue_script( 'woocommerce_ebanx_debit', plugins_url( 'assets/js/debit-card.js', WC_EBANX::DIR ), array( 'jquery-payment', 'ebanx', 'woocommerce_ebanx_card_helpers' ), WC_EBANX::get_plugin_version(), true );
 		}
 
 		parent::checkout_assets();
