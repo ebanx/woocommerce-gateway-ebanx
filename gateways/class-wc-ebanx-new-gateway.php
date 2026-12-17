@@ -188,16 +188,22 @@ class WC_EBANX_New_Gateway extends WC_EBANX_Gateway {
 				plugins_url( 'assets/css/paying-via-ebanx.css', WC_EBANX::DIR )
 			);
 
-			static::$ebanx_params = [
+			$ebanx_params = [
 				'key'     => $this->public_key,
 				'mode'    => $this->is_sandbox_mode ? 'test' : 'production',
 				'ajaxurl' => admin_url( 'admin-ajax.php', null ),
 			];
 
+			if ( ! empty( static::$ebanx_params['billing_country'] ) ) {
+				$ebanx_params['billing_country'] = static::$ebanx_params['billing_country'];
+			}
+
+			static::$ebanx_params = $ebanx_params;
+
 			self::$initialized_gateways++;
 
 			if ( self::$initialized_gateways === self::$total_gateways ) {
-				wp_localize_script( 'woocommerce_ebanx_credit_card', 'wc_ebanx_params', apply_filters( 'wc_ebanx_params', static::$ebanx_params ) );
+				wp_localize_script( 'ebanx', 'wc_ebanx_params', apply_filters( 'wc_ebanx_params', static::$ebanx_params ) );
 			}
 		}
 	}
