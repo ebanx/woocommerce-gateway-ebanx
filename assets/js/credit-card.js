@@ -7,6 +7,7 @@ jQuery( function($) {
 	 * Object to handle EBANX payment forms.
 	 */
 	var wc_ebanx_form = {
+		isSubmitting: false,
 
 		/**
 		 * Initialize event handlers and UI state.
@@ -19,6 +20,10 @@ jQuery( function($) {
         .on('submit checkout_place_order_ebanx-credit-card-br')
 				.on('submit checkout_place_order_ebanx-credit-card-mx')
         .on('submit checkout_place_order_ebanx-credit-card-co');
+
+			$(document.body).on('checkout_error', function () {
+				wc_ebanx_form.isSubmitting = false;
+			});
 
 			$(document)
 				.on(
@@ -61,7 +66,7 @@ jQuery( function($) {
 		onError: function (e, res) {
       wc_ebanx_form.removeErrors();
 
-			$('#ebanx-credit-cart-form').prepend('<p class="woocommerce-error">' + wc_ebanx_form.getError(res.response.error.err) + '</p>');
+			$('#ebanx-credit-cart-form').prepend($('<p class="woocommerce-error"></p>').text(wc_ebanx_form.getError(res.response.error.err)));
 
 			$('body, html').animate({
 				scrollTop: $('#ebanx-credit-cart-form').find('.woocommerce-error').offset().top - 20
@@ -74,13 +79,35 @@ jQuery( function($) {
       $('.woocommerce-error, .ebanx_token').remove();
     },
 
+		getCountry: function () {
+			return ($('#billing_country, input[name*="billing_country"]').val() || (typeof wc_ebanx_params !== 'undefined' && wc_ebanx_params.billing_country) || '').toLowerCase();
+		},
+
+		appendHiddenInput: function (name, value) {
+			wc_ebanx_form.form.append($('<input>', {
+				type: 'hidden',
+				name: name,
+				id: name,
+				value: value == null ? '' : String(value)
+			}));
+		},
+
 		onSubmit: function (e) {
-      wc_ebanx_form.removeHiddenInputs();
+			if (!wc_ebanx_form.isEBANXPaymentMethod()) {
+				wc_ebanx_form.removeHiddenInputs();
+				return;
+			}
 
 			if (wc_ebanx_form.isEBANXPaymentMethod()) {
 				e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
+
+				if (wc_ebanx_form.isSubmitting) {
+					return;
+				}
+				wc_ebanx_form.isSubmitting = true;
+				wc_ebanx_form.removeHiddenInputs();
 
 				wc_ebanx_form.block();
 
@@ -88,7 +115,7 @@ jQuery( function($) {
 				var cvv       = $('#ebanx-card-cvv').val();
 				var expires   = jQuery('#ebanx-card-expiry').payment('cardExpiryVal');
 				var card_name = $('#ebanx-card-holder-name').val() || ($('#billing_first_name').val() + ' ' + $('#billing_last_name').val());
-				var country   = $('#billing_country, input[name*="billing_country"]').val().toLowerCase();
+				var country   = wc_ebanx_form.getCountry();
         var instalments = $('#ebanx-container-new-credit-card').find('select.ebanx-instalments').val();
 
 				EBANX.config.setCountry(country);
@@ -151,25 +178,26 @@ jQuery( function($) {
 
 		onEBANXReponse: function (response) {
 			if ( response.data && (response.data.status == 'ERROR' || !response.data.token)) {
+				wc_ebanx_form.isSubmitting = false;
 				$( document ).trigger('ebanxErrorCreditCard', { response: response } );
 
         wc_ebanx_form.removeHiddenInputs();
 			} else {
-				wc_ebanx_form.form.append('<input type="hidden" name="ebanx_token" id="ebanx_token" value="' + response.data.token + '"/>');
-				wc_ebanx_form.form.append('<input type="hidden" name="ebanx_brand" id="ebanx_brand" value="' + response.data.payment_type_code + '"/>');
-				wc_ebanx_form.form.append('<input type="hidden" name="ebanx_masked_card_number" id="ebanx_masked_card_number" value="' + response.data.masked_card_number + '"/>');
-				wc_ebanx_form.form.append('<input type="hidden" name="ebanx_device_fingerprint" id="ebanx_device_fingerprint" value="' + response.data.deviceId + '">');
+				wc_ebanx_form.appendHiddenInput('ebanx_token', response.data.token);
+				wc_ebanx_form.appendHiddenInput('ebanx_brand', response.data.payment_type_code);
+				wc_ebanx_form.appendHiddenInput('ebanx_masked_card_number', response.data.masked_card_number);
+				wc_ebanx_form.appendHiddenInput('ebanx_device_fingerprint', response.data.deviceId);
 
 				wc_ebanx_form.form.submit();
 			}
 		},
 
     renderInstalments: function (instalments) {
-      wc_ebanx_form.form.append('<input type="hidden" name="ebanx_billing_instalments" id="ebanx_billing_instalments" value="' + instalments + '">');
+      wc_ebanx_form.appendHiddenInput('ebanx_billing_instalments', instalments);
     },
 
     renderCvv: function (cvv) {
-      wc_ebanx_form.form.append('<input type="hidden" name="ebanx_billing_cvv" id="ebanx_billing_cvv" value="' + cvv + '">');
+      wc_ebanx_form.appendHiddenInput('ebanx_billing_cvv', cvv);
     },
 
     removeHiddenInputs: function () {
