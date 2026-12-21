@@ -3,7 +3,7 @@ Contributors: ebanxwp
 Tags: credit card, boleto, ebanx, woocommerce, payment gateway, latin america, brazil, mexico, argentina, peru, colombia, chile, ecuador, cash payment, local payment, card payment, one-click payment, alternative payments, payment processing
 Requires at least: 5.5
 Tested up to: 5.8.1
-Stable tag: 2.0.5
+Stable tag: 2.1.0
 License: Apache v2.0
 License URI: http://www.apache.org/licenses/LICENSE-2.0
 
@@ -148,6 +148,12 @@ Yes, you can.
 
 
 == Changelog ==
+= 2.1.0 =
+* Migrate checkout card tokenization and device fingerprint from legacy `lib-js` 1.5.2 to `ebanx-js` (`latest`).
+* Send Castle request token on card tokenization (`/ws/token`) requests.
+* Accept Mastercard 2-series BINs (`2221`–`2720`).
+* Keep checkout document fields scoped strictly to the payer's selected country.
+
 = 2.0.0 =
 * Add PIX as payment available to Brazil
 * Update dependencies and versions*

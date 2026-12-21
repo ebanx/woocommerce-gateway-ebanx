@@ -1,5 +1,12 @@
 # CHANGELOG
 
+# 2.1.0
+* Migrate checkout card tokenization and device fingerprint from legacy `lib-js` 1.5.2 to `ebanx-js` (`latest`).
+* Send Castle request token on card tokenization (`/ws/token`) requests.
+* Accept Mastercard 2-series BINs (`2221`–`2720`).
+* Keep checkout document fields scoped strictly to the payer's selected country.
+* Add merchant [Migration Guide (2.1.0)](docs/migration-guide-2.1.0.md).
+
 # 2.0.5
 * Revert IOF change: Back to 3.5% and update dependencies.
 
