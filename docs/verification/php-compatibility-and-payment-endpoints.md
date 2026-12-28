@@ -6,7 +6,7 @@ This guide defines the repeatable verification gate for PHP 8+ compatibility and
 
 - **Disposable local instance only:** Use a local-only WordPress + WooCommerce instance bound to `127.0.0.1` / `localhost` with pinned versions (e.g., WordPress `7.2`, WooCommerce `10.x`, PHP `8.5.8`; also verify against PHP `8.0`/`8.4` and the plugin's declared PHP minimum when updating runtime support). Note: the legacy `docker-compose.yml` builds PHP 7.x and defaults to WooCommerce `5.7.1`, so PHP 8+ verification requires a PHP 8+ runtime container or local PHP 8+ server.
 - **Seeded test fixtures:**
-  - Two distinct non-admin customer accounts (`customer_a`, `customer_b`) and one `administrator` account.
+  - Two distinct non-admin customer accounts (`customer_a`, `customer_b`) and one `manage_woocommerce`-capable account (`shop_manager` or `administrator`).
   - One guest order (`user_id = 0`) with a valid `order_key` (`wc_order_...`).
   - One `on-hold` EBANX credit-card order (`ebanx-credit-card-br`) owned by `customer_a` with `_ebanx_payment_hash` populated (and a second ineligible order without hash / in `processing` status).
   - One `on-hold` EBANX cash order (`ebanx-banking-ticket`) owned by `customer_a` with `_ebanx_payment_hash` populated (and a second ineligible `processing` / non-cash order).
@@ -48,7 +48,7 @@ Attach an outbound HTTP counter/guard (e.g., WordPress `pre_http_request` filter
 
 ## 4. Authorized Paths, Parity, and HPOS Scope
 
-- **Manual capture (authorized `administrator`):**
+- **Manual capture (authorized `manage_woocommerce` user, e.g. `shop_manager` or `administrator`):**
   - Exercise both the admin order list action (`WC_EBANX_Api_Controller::capture_payment`) and the order-actions dropdown (`WC_EBANX_Capture_Payment::capture_from_order_dropdown`) against mocked `paymentInfo()->findByHash` + `captureByHash` responses.
   - Verify `CO` (success) marks order paid (`payment_complete()`), adds the capture order note, and redirects to the order edit URL; verify `CA` (failed) transitions order to `failed` with note; verify `capture_available = false` aborts before `captureByHash`.
 - **Order cancellation (authorized `customer_a`):**
