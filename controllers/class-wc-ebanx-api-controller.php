@@ -86,13 +86,13 @@ class WC_EBANX_Api_Controller {
 			|| ! current_user_can( 'manage_woocommerce' )
 			|| ! wp_verify_nonce( $nonce, 'ebanx_capture_payment_' . $order_id )
 		) {
-			wp_safe_redirect( get_site_url() );
+			WC_EBANX_Helper::safe_redirect( get_site_url() );
 			return;
 		}
 
 		WC_EBANX_Capture_Payment::capture_payment( $order_id );
 
-		wp_safe_redirect( $this->get_admin_order_url( $order_id ) );
+		WC_EBANX_Helper::safe_redirect( $this->get_admin_order_url( $order_id ) );
 	}
 
 	/**
@@ -131,7 +131,7 @@ class WC_EBANX_Api_Controller {
 			|| $current_user_id !== $user_id
 			|| ! wp_verify_nonce( $nonce, 'ebanx_cancel_order_' . $order_id )
 		) {
-			wp_safe_redirect( get_site_url() );
+			WC_EBANX_Helper::safe_redirect( get_site_url() );
 			return;
 		}
 
@@ -142,14 +142,14 @@ class WC_EBANX_Api_Controller {
 			|| $order->get_status() !== 'on-hold'
 			|| ! in_array( $order->get_payment_method(), WC_EBANX_Constants::$cash_payment_gateways_code, true )
 		) {
-			wp_safe_redirect( get_site_url() );
+			WC_EBANX_Helper::safe_redirect( get_site_url() );
 			return;
 		}
 
 		$hash = $order->get_meta( '_ebanx_payment_hash', true );
 
 		if ( empty( $hash ) ) {
-			wp_safe_redirect( get_site_url() );
+			WC_EBANX_Helper::safe_redirect( get_site_url() );
 			return;
 		}
 
@@ -169,14 +169,14 @@ class WC_EBANX_Api_Controller {
 				$order->update_status( 'cancelled', __( 'EBANX: Cancelled by customer', 'woocommerce-gateway-ebanx' ) );
 			}
 
-			wp_safe_redirect( $order->get_view_order_url() );
+			WC_EBANX_Helper::safe_redirect( $order->get_view_order_url() );
 
 		} catch ( Exception $e ) {
 			$message = $e->getMessage();
 			WC_EBANX::log( "EBANX Error: $message" );
 
 			wc_add_notice( $message, 'error' );
-			wp_safe_redirect( get_site_url() );
+			WC_EBANX_Helper::safe_redirect( get_site_url() );
 		}
 	}
 
