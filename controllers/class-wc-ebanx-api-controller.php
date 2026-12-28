@@ -233,7 +233,7 @@ class WC_EBANX_Api_Controller {
 			header( 'Pragma: no-cache' );
 			header( 'Referrer-Policy: no-referrer' );
 			header( 'X-Content-Type-Options: nosniff' );
-			header( "Content-Security-Policy: default-src 'self' https://print.ebanx.com https://sandbox.ebanx.com data: 'unsafe-inline'; script-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors " . implode( ' ', $frame_ancestors ) );
+			header( "Content-Security-Policy: default-src 'self' https://print.ebanx.com https://sandbox.ebanx.com https://print.ebanxpay.com https://sandbox.ebanxpay.com data: 'unsafe-inline'; script-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors " . implode( ' ', $frame_ancestors ) );
 		}
 
 		$allowed_protocols = array_merge( wp_allowed_protocols(), array( 'data' ) );
