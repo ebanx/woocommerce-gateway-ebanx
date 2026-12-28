@@ -119,13 +119,17 @@ class WC_EBANX_One_Click {
 	public function one_click_handler() {
 		ob_start();
 
+		$raw_action = WC_EBANX_Request::has( 'ebanx-action' ) ? WC_EBANX_Request::read( 'ebanx-action' ) : '';
+		$raw_nonce  = WC_EBANX_Request::has( 'ebanx-nonce' ) ? WC_EBANX_Request::read( 'ebanx-nonce' ) : '';
+		$nonce      = is_string( $raw_nonce ) ? sanitize_text_field( wp_unslash( $raw_nonce ) ) : '';
+
 		if ( is_admin()
-			|| ! WC_EBANX_Request::has( 'ebanx-action' )
-			|| ! WC_EBANX_Request::has( 'ebanx-nonce' )
+			|| ! is_string( $raw_action )
+			|| '' === $nonce
 			|| ! WC_EBANX_Request::has( 'ebanx-product-id' )
 			|| ! WC_EBANX_Request::has( 'ebanx-cart-total' )
-			|| WC_EBANX_Request::read( 'ebanx-action' ) !== self::CREATE_ORDER_ACTION
-			|| ! wp_verify_nonce( WC_EBANX_Request::read( 'ebanx-nonce' ), self::CREATE_ORDER_ACTION )
+			|| self::CREATE_ORDER_ACTION !== $raw_action
+			|| ! wp_verify_nonce( $nonce, self::CREATE_ORDER_ACTION )
 			|| ! $this->customer_can()
 			|| ! $this->customer_has_ebanx_required_data()
 		) {

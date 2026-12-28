@@ -69,7 +69,7 @@ class WC_EBANX_Hooks {
 			$order = $ebanx->process_hook( $codes, \WC_EBANX_Request::read( 'notification_type' ) );
 
 			if ( self::is_url_response() ) {
-				wp_redirect( $order->get_checkout_order_received_url() );
+				wp_safe_redirect( $order->get_checkout_order_received_url() );
 			}
 
 			exit;
