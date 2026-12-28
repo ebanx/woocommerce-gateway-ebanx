@@ -229,6 +229,9 @@ class WC_EBANX_Api_Controller {
 				}
 			}
 
+			header( 'Cache-Control: private, no-store, no-cache, must-revalidate' );
+			header( 'Pragma: no-cache' );
+			header( 'Referrer-Policy: no-referrer' );
 			header( 'X-Content-Type-Options: nosniff' );
 			header( "Content-Security-Policy: default-src 'self' https://print.ebanx.com https://sandbox.ebanx.com data: 'unsafe-inline'; script-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors " . implode( ' ', $frame_ancestors ) );
 		}
@@ -292,10 +295,9 @@ class WC_EBANX_Api_Controller {
 			'html'     => array( 'lang' => true ),
 			'head'     => array(),
 			'meta'     => array(
-				'charset'    => true,
-				'name'       => true,
-				'content'    => true,
-				'http-equiv' => true,
+				'charset' => true,
+				'name'    => true,
+				'content' => true,
 			),
 			'title'    => array(),
 			'style'    => array(
