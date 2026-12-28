@@ -165,13 +165,14 @@ abstract class WC_EBANX_Credit_Card_Gateway extends WC_EBANX_New_Gateway {
 		$action = WC_EBANX_Request::read( 'action', null );
 		$order  = wc_get_order( $order_id );
 
-		if ( $order->get_payment_method() !== $this->id
+		if ( ! $order instanceof WC_Order
+			|| $order->get_payment_method() !== $this->id
 			|| 'processing' !== $status
 			|| 'woocommerce_mark_order_status' !== $action ) {
 			return;
 		}
 
-		WC_EBANX_Capture_Payment::capture_payment( $order_id );
+		WC_EBANX_Capture_Payment::capture_payment( $order_id, array( 'on-hold', 'processing' ) );
 	}
 
 	/**
@@ -499,17 +500,22 @@ abstract class WC_EBANX_Credit_Card_Gateway extends WC_EBANX_New_Gateway {
 	 * @return CreditCardConfig
 	 */
 	private function get_credit_card_config( $country_abbr ) {
-		$currency_code = strtolower( get_woocommerce_currency() );
+		$currency_code   = strtolower( get_woocommerce_currency() );
+		$max_instalments = isset( $this->configs->settings[ "{$country_abbr}_credit_card_instalments" ] )
+			? (int) $this->configs->settings[ "{$country_abbr}_credit_card_instalments" ]
+			: 1;
 
 		$credit_card_config = new CreditCardConfig(
 			array(
-				'maxInstalments'      => $this->configs->settings[ "{$country_abbr}_credit_card_instalments" ],
+				'maxInstalments'      => $max_instalments,
 				'minInstalmentAmount' => isset( $this->configs->settings[ "{$country_abbr}_min_instalment_value_$currency_code" ] ) ? $this->configs->settings[ "{$country_abbr}_min_instalment_value_$currency_code" ] : null,
 			)
 		);
 
-		for ( $i = 1; $i <= $this->configs->settings[ "{$country_abbr}_credit_card_instalments" ]; $i++ ) {
-			$credit_card_config->addInterest( $i, floatval( $this->configs->settings[ "{$country_abbr}_interest_rates_" . sprintf( '%02d', $i ) ] ) );
+		for ( $i = 1; $i <= $max_instalments; $i++ ) {
+			$rate_key = "{$country_abbr}_interest_rates_" . sprintf( '%02d', $i );
+			$rate     = isset( $this->configs->settings[ $rate_key ] ) ? floatval( $this->configs->settings[ $rate_key ] ) : 0.0;
+			$credit_card_config->addInterest( $i, $rate );
 		}
 
 		return $credit_card_config;

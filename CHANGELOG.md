@@ -1,5 +1,10 @@
 # CHANGELOG
 
+# 2.1.1
+* Fix PHP 8+ fatal `TypeError` by declaring statically hooked callbacks (`WC_EBANX_Checker::validate_document`, `WC_EBANX_Capture_Payment::add_auto_capture_dropdown`, and `WC_EBANX_Capture_Payment::capture_from_order_dropdown`) as `static`.
+* Fix PHP 8+ compatibility issues in manual capture (`$payment_data['payment']['country']`), HPOS/null `$theorder` handling, missing settings array keys, `save_post` non-order guard, and explicit nullable `Throwable` parameter.
+* Harden security on `ebanx_update_converted_value` (country allowlist + escaped output), `retrieve_logs` (safe key fallback + strict validation), and `capture-payment`/`cancel-order` endpoints (WordPress nonce + strict order ownership check).
+
 # 2.1.0
 * Migrate checkout card tokenization and device fingerprint from legacy `lib-js` 1.5.2 to `ebanx-js` (`latest`).
 * Send Castle request token on card tokenization (`/ws/token`) requests.

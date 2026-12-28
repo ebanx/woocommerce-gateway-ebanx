@@ -51,9 +51,9 @@ class WC_EBANX_Api {
 	private function get_config( $currency ) {
 		return new Config(
 			array(
-				'integrationKey'        => $this->configs->settings['live_private_key'],
-				'sandboxIntegrationKey' => $this->configs->settings['sandbox_private_key'],
-				'isSandbox'             => 'yes' === $this->configs->settings['sandbox_mode_enabled'],
+				'integrationKey'        => isset( $this->configs->settings['live_private_key'] ) ? $this->configs->settings['live_private_key'] : '',
+				'sandboxIntegrationKey' => isset( $this->configs->settings['sandbox_private_key'] ) ? $this->configs->settings['sandbox_private_key'] : '',
+				'isSandbox'             => isset( $this->configs->settings['sandbox_mode_enabled'] ) && 'yes' === $this->configs->settings['sandbox_mode_enabled'],
 				'baseCurrency'          => $this->currency,
 				'notificationUrl'       => esc_url( home_url( '/' ) ),
 				'redirectUrl'           => esc_url( home_url( '/' ) ),
@@ -68,17 +68,22 @@ class WC_EBANX_Api {
 	 * @return CreditCardConfig
 	 */
 	private function get_credit_card_config( $country_abbr ) {
-		$currency_code = strtolower( get_woocommerce_currency() );
+		$currency_code   = strtolower( get_woocommerce_currency() );
+		$max_instalments = isset( $this->configs->settings[ "{$country_abbr}_credit_card_instalments" ] )
+			? (int) $this->configs->settings[ "{$country_abbr}_credit_card_instalments" ]
+			: 1;
 
 		$credit_card_config = new CreditCardConfig(
 			array(
-				'maxInstalments'      => $this->configs->settings[ "{$country_abbr}_credit_card_instalments" ],
+				'maxInstalments'      => $max_instalments,
 				'minInstalmentAmount' => isset( $this->configs->settings[ "{$country_abbr}_min_instalment_value_$currency_code" ] ) ? $this->configs->settings[ "{$country_abbr}_min_instalment_value_$currency_code" ] : null,
 			)
 		);
 
-		for ( $i = 1; $i <= $this->configs->settings[ "{$country_abbr}_credit_card_instalments" ]; $i++ ) {
-			$credit_card_config->addInterest( $i, floatval( $this->configs->settings[ "{$country_abbr}_interest_rates_" . sprintf( '%02d', $i ) ] ) );
+		for ( $i = 1; $i <= $max_instalments; $i++ ) {
+			$rate_key = "{$country_abbr}_interest_rates_" . sprintf( '%02d', $i );
+			$rate     = isset( $this->configs->settings[ $rate_key ] ) ? floatval( $this->configs->settings[ $rate_key ] ) : 0.0;
+			$credit_card_config->addInterest( $i, $rate );
 		}
 
 		return $credit_card_config;

@@ -3,7 +3,7 @@ Contributors: ebanxwp
 Tags: credit card, boleto, ebanx, woocommerce, payment gateway, latin america, brazil, mexico, argentina, peru, colombia, chile, ecuador, cash payment, local payment, card payment, one-click payment, alternative payments, payment processing
 Requires at least: 5.5
 Tested up to: 5.8.1
-Stable tag: 2.1.0
+Stable tag: 2.1.1
 License: Apache v2.0
 License URI: http://www.apache.org/licenses/LICENSE-2.0
 
@@ -148,6 +148,11 @@ Yes, you can.
 
 
 == Changelog ==
+= 2.1.1 =
+* Fix PHP 8+ fatal `TypeError` by declaring statically hooked callbacks (`WC_EBANX_Checker::validate_document`, `WC_EBANX_Capture_Payment::add_auto_capture_dropdown`, and `WC_EBANX_Capture_Payment::capture_from_order_dropdown`) as `static`.
+* Fix PHP 8+ compatibility issues in manual capture, HPOS/null `$theorder` handling, missing settings array keys, `save_post` non-order guard, and explicit nullable `Throwable` parameter.
+* Harden security on `ebanx_update_converted_value`, `retrieve_logs`, and `capture-payment`/`cancel-order` endpoints.
+
 = 2.1.0 =
 * Migrate checkout card tokenization and device fingerprint from legacy `lib-js` 1.5.2 to `ebanx-js` (`latest`).
 * Send Castle request token on card tokenization (`/ws/token`) requests.
