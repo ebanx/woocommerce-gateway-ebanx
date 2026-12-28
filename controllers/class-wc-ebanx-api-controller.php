@@ -235,8 +235,12 @@ class WC_EBANX_Api_Controller {
 		$order_id = WC_EBANX_Helper::get_post_id_by_meta_key_and_value( '_ebanx_payment_hash', $hash );
 		if ( ! empty( $order_id ) ) {
 			$order = wc_get_order( absint( $order_id ) );
-			if ( $order instanceof WC_Order && (string) $order->get_meta( '_ebanx_payment_hash', true ) === $hash ) {
-				return $order;
+			if ( $order instanceof WC_Order ) {
+				$order_hash = (string) $order->get_meta( '_ebanx_payment_hash', true );
+				$post_hash  = function_exists( 'get_post_meta' ) ? (string) get_post_meta( $order->get_id(), '_ebanx_payment_hash', true ) : '';
+				if ( $order_hash === $hash || $post_hash === $hash ) {
+					return $order;
+				}
 			}
 		}
 
