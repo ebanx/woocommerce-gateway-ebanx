@@ -39,7 +39,10 @@ class WC_EBANX_Capture_Payment {
 	 * @return string
 	 */
 	private static function get_capture_button_url( $order ) {
-		return get_admin_url() . '?ebanx=capture-payment&order_id=' . $order->get_id();
+		return wp_nonce_url(
+			get_admin_url() . '?ebanx=capture-payment&order_id=' . $order->get_id(),
+			'ebanx_capture_payment_' . $order->get_id()
+		);
 	}
 
 	/**
@@ -55,11 +58,17 @@ class WC_EBANX_Capture_Payment {
 	 *
 	 * @return array
 	 */
-	public function add_auto_capture_dropdown( $actions ) {
+	public static function add_auto_capture_dropdown( $actions, $order = null ) {
 		global $theorder;
 
-		if ( is_array( $actions ) && $theorder->get_status() === 'on-hold'
-			&& strpos( $theorder->get_payment_method(), 'ebanx-credit-card' ) === 0
+		$current_order = $order instanceof \WC_Order ? $order : $theorder;
+
+		if ( ! $current_order instanceof \WC_Order ) {
+			return $actions;
+		}
+
+		if ( is_array( $actions ) && $current_order->get_status() === 'on-hold'
+			&& strpos( $current_order->get_payment_method(), 'ebanx-credit-card' ) === 0
 			&& current_user_can( 'administrator' ) ) {
 			$actions['ebanx_capture_order'] = __( 'Capture payment on EBANX', 'woocommerce-gateway-ebanx' );
 		}
@@ -71,7 +80,11 @@ class WC_EBANX_Capture_Payment {
 	 *
 	 * @param WC_Order $order
 	 */
-	public function capture_from_order_dropdown( $order ) {
+	public static function capture_from_order_dropdown( $order ) {
+		if ( ! $order instanceof \WC_Order ) {
+			return;
+		}
+
 		static::capture_payment( $order->get_id() );
 	}
 
@@ -82,24 +95,48 @@ class WC_EBANX_Capture_Payment {
 	 *
 	 * @return void
 	 */
-	public static function capture_payment( $order_id ) {
-		$configs = new \WC_EBANX_Global_Gateway();
-		$order   = new \WC_Order( $order_id );
-		$payment_hash = get_post_meta( $order_id, '_ebanx_payment_hash', true );
-		$ebanx        = ( new WC_EBANX_Api( $configs ) )->ebanx();
-		$payment_data = $ebanx->paymentInfo()->findByHash( $payment_hash );
+	public static function capture_payment( $order_id, $allowed_statuses = array( 'on-hold' ) ) {
+		$order_id = absint( $order_id );
 
-		if ( ! current_user_can( 'administrator' )
-			|| ! $payment_data['payment']['capture_available']
+		if ( $order_id <= 0 || ! current_user_can( 'administrator' ) ) {
+			wp_redirect( get_site_url() );
+			return;
+		}
+
+		$order = wc_get_order( $order_id );
+
+		if ( ! $order instanceof \WC_Order
+			|| ! in_array( $order->get_status(), (array) $allowed_statuses, true )
+			|| strpos( $order->get_payment_method(), 'ebanx-credit-card' ) !== 0
 		) {
 			wp_redirect( get_site_url() );
 			return;
 		}
 
-		$response = $ebanx->creditCard( static::get_credit_card_config( $payment_data->country ) )->captureByHash( $payment_hash );
+		$payment_hash = $order->get_meta( '_ebanx_payment_hash', true );
+
+		if ( empty( $payment_hash ) ) {
+			wp_redirect( get_site_url() );
+			return;
+		}
+
+		$configs      = new \WC_EBANX_Global_Gateway();
+		$ebanx        = ( new WC_EBANX_Api( $configs ) )->ebanx();
+		$payment_data = $ebanx->paymentInfo()->findByHash( $payment_hash );
+
+		if ( empty( $payment_data['payment']['capture_available'] ) ) {
+			wp_redirect( get_site_url() );
+			return;
+		}
+
+		$country  = isset( $payment_data['payment']['country'] ) ? strtolower( $payment_data['payment']['country'] ) : '';
+		$response = $ebanx->creditCard( static::get_credit_card_config( $country ) )->captureByHash( $payment_hash );
 		$error    = static::check_capture_errors( $response );
 
 		$is_recapture = false;
+		if ( ! is_array( $response ) ) {
+			$response = array();
+		}
 		if ( $error ) {
 			$is_recapture                  = 'BP-CAP-4' === $error->code;
 			$response['payment']['status'] = $error->status;
@@ -107,17 +144,18 @@ class WC_EBANX_Capture_Payment {
 			\WC_EBANX::log( $error->message );
 			WC_EBANX_Flash::add_message( $error->message, 'warning', true );
 		}
-		if ( 'CO' === $response['payment']['status'] ) {
+		$payment_status = isset( $response['payment']['status'] ) ? $response['payment']['status'] : '';
+		if ( 'CO' === $payment_status ) {
 			$order->payment_complete();
 
 			if ( ! $is_recapture ) {
 				$order->add_order_note( sprintf( __( 'EBANX: The transaction was captured with the following: %s', 'woocommerce-gateway-ebanx' ), wp_get_current_user()->data->user_email ) );
 				WC_EBANX_Flash::add_message( sprintf( __( 'Payment %s was captured successfully.', 'woocommerce-gateway-ebanx' ), $order_id ), 'warning', true );
 			}
-		} elseif ( 'CA' === $response['payment']['status'] ) {
+		} elseif ( 'CA' === $payment_status ) {
 			$order->update_status( 'failed' );
 			$order->add_order_note( __( 'EBANX: Transaction Failed', 'woocommerce-gateway-ebanx' ) );
-		} elseif ( 'OP' === $response['payment']['status'] ) {
+		} elseif ( 'OP' === $payment_status ) {
 			$order->update_status( 'pending' );
 			$order->add_order_note( __( 'EBANX: Transaction Pending', 'woocommerce-gateway-ebanx' ) );
 		}
@@ -131,17 +169,24 @@ class WC_EBANX_Capture_Payment {
 	 * @return stdClass
 	 */
 	public static function check_capture_errors( $response ) {
-		if ( 'SUCCESS' === $response['status'] ) {
+		if ( is_array( $response ) && isset( $response['status'] ) && 'SUCCESS' === $response['status'] ) {
 			return null;
 		}
 
-		$code = $response['code'];
+		if ( ! is_array( $response ) ) {
+			$response = array();
+		}
+
+		$status_code = isset( $response['status_code'] )
+			? $response['status_code']
+			: ( isset( $response['payment']['status_code'] ) ? $response['payment']['status_code'] : '' );
+		$code        = isset( $response['code'] ) ? $response['code'] : $status_code;
 
 		// translators: placeholders turn into bp-dr codes.
-		$message = sprintf( __( 'EBANX - Unknown error, enter in contact with Ebanx and inform this error code: %s.', 'woocommerce-gateway-ebanx' ), $response['payment']['status_code'] );
-		$status  = $response['payment']['status'];
+		$message = sprintf( __( 'EBANX - Unknown error, enter in contact with Ebanx and inform this error code: %s.', 'woocommerce-gateway-ebanx' ), $status_code );
+		$status  = isset( $response['payment']['status'] ) ? $response['payment']['status'] : '';
 
-		switch ( $response['status_code'] ) {
+		switch ( $status_code ) {
 			case 'BC-CAP-3':
 				$message = __( 'EBANX - Payment cannot be captured, changing it to Failed.', 'woocommerce-gateway-ebanx' );
 				$status  = 'CA';
@@ -173,15 +218,21 @@ class WC_EBANX_Capture_Payment {
 		$currency_code = strtolower( get_woocommerce_currency() );
 		$configs = new \WC_EBANX_Global_Gateway();
 
+		$max_instalments = isset( $configs->settings[ "{$country_abbr}_credit_card_instalments" ] )
+			? (int) $configs->settings[ "{$country_abbr}_credit_card_instalments" ]
+			: 1;
+
 		$credit_card_config = new CreditCardConfig(
 			array(
-				'maxInstalments'      => $configs->settings[ "{$country_abbr}_credit_card_instalments" ],
+				'maxInstalments'      => $max_instalments,
 				'minInstalmentAmount' => isset( $configs->settings[ "{$country_abbr}_min_instalment_value_$currency_code" ] ) ? $configs->settings[ "{$country_abbr}_min_instalment_value_$currency_code" ] : null,
 			)
 		);
 
-		for ( $i = 1; $i <= $configs->settings[ "{$country_abbr}_credit_card_instalments" ]; $i++ ) {
-			$credit_card_config->addInterest( $i, floatval( $configs->settings[ "{$country_abbr}_interest_rates_" . sprintf( '%02d', $i ) ] ) );
+		for ( $i = 1; $i <= $max_instalments; $i++ ) {
+			$rate_key = "{$country_abbr}_interest_rates_" . sprintf( '%02d', $i );
+			$rate     = isset( $configs->settings[ $rate_key ] ) ? floatval( $configs->settings[ $rate_key ] ) : 0.0;
+			$credit_card_config->addInterest( $i, $rate );
 		}
 
 		return $credit_card_config;

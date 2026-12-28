@@ -559,7 +559,7 @@ class WC_EBANX_New_Gateway extends WC_EBANX_Gateway {
 			return null;
 		}
 
-		$amount = WC()->cart->total;
+		$amount = WC()->cart ? WC()->cart->total : 0;
 
 		try {
 			$amount = apply_filters( 'ebanx_get_custom_total_amount', $amount, $instalments );
@@ -567,16 +567,35 @@ class WC_EBANX_New_Gateway extends WC_EBANX_Gateway {
 			WC_EBANX::log( $e->getMessage() );
 		}
 
-		$order_id = null;
+		$order_id          = null;
+		$from_request_body = false;
 
 		if ( ! empty( get_query_var( 'order-pay' ) ) ) {
-			$order_id = get_query_var( 'order-pay' );
+			$order_id = absint( get_query_var( 'order-pay' ) );
 		} elseif ( WC_EBANX_Request::has( 'order_id' ) && ! empty( WC_EBANX_Request::read( 'order_id', null ) ) ) {
-			$order_id = WC_EBANX_Request::read( 'order_id', null );
+			$order_id          = absint( WC_EBANX_Request::read( 'order_id', null ) );
+			$from_request_body = true;
 		}
 
 		if ( ! is_null( $order_id ) ) {
-			$order = new WC_Order( $order_id );
+			$order = $order_id > 0 ? wc_get_order( $order_id ) : false;
+
+			if ( ! $order instanceof WC_Order ) {
+				return null;
+			}
+
+			if ( $from_request_body ) {
+				$current_user_id = (int) get_current_user_id();
+				$order_key       = sanitize_text_field(
+					WC_EBANX_Request::read( 'order_key', WC_EBANX_Request::read( 'key', '' ) )
+				);
+				$is_owner        = $current_user_id > 0 && (int) $order->get_user_id() === $current_user_id;
+				$has_valid_key   = '' !== $order_key && hash_equals( (string) $order->get_order_key(), $order_key );
+
+				if ( ! $is_owner && ! $has_valid_key && ! current_user_can( 'manage_woocommerce' ) ) {
+					return null;
+				}
+			}
 
 			$amount = $order->get_total();
 		}
@@ -595,6 +614,10 @@ class WC_EBANX_New_Gateway extends WC_EBANX_Gateway {
 			if ( strpos( $this->id, 'ebanx-credit-card' ) !== false && $credit_card_gateway->isAvailableForCountry( $country_full_name ) ) {
 				$instalments      = $instalments > 0 ? intval( $instalments ) : 1;
 				$instalment_terms = self::get_instalment_term( $credit_card_gateway->getPaymentTermsForCountryAndValue( $country_full_name, $amount ), $instalments );
+
+				if ( empty( $instalment_terms ) ) {
+					return null;
+				}
 
 				// phpcs:ignore WordPress.NamingConventions.ValidVariableName
 				$local_amount = round( $instalment_terms->instalmentNumber * $exchange->siteToLocal( Currency::localForCountry( $country_full_name ), $instalment_terms->baseAmount ), 2 );
@@ -841,17 +864,22 @@ class WC_EBANX_New_Gateway extends WC_EBANX_Gateway {
 	 * @return CreditCardConfig
 	 */
 	private function get_credit_card_config( $country_abbr ) {
-		$currency_code = strtolower( get_woocommerce_currency() );
+		$currency_code   = strtolower( get_woocommerce_currency() );
+		$max_instalments = isset( $this->configs->settings[ "{$country_abbr}_credit_card_instalments" ] )
+			? (int) $this->configs->settings[ "{$country_abbr}_credit_card_instalments" ]
+			: 1;
 
 		$credit_card_config = new CreditCardConfig(
 			array(
-				'maxInstalments'      => $this->configs->settings[ "{$country_abbr}_credit_card_instalments" ],
+				'maxInstalments'      => $max_instalments,
 				'minInstalmentAmount' => isset( $this->configs->settings[ "{$country_abbr}_min_instalment_value_$currency_code" ] ) ? $this->configs->settings[ "{$country_abbr}_min_instalment_value_$currency_code" ] : null,
 			)
 		);
 
-		for ( $i = 1; $i <= $this->configs->settings[ "{$country_abbr}_credit_card_instalments" ]; $i++ ) {
-			$credit_card_config->addInterest( $i, floatval( $this->configs->settings[ "{$country_abbr}_interest_rates_" . sprintf( '%02d', $i ) ] ) );
+		for ( $i = 1; $i <= $max_instalments; $i++ ) {
+			$rate_key = "{$country_abbr}_interest_rates_" . sprintf( '%02d', $i );
+			$rate     = isset( $this->configs->settings[ $rate_key ] ) ? floatval( $this->configs->settings[ $rate_key ] ) : 0.0;
+			$credit_card_config->addInterest( $i, $rate );
 		}
 
 		return $credit_card_config;

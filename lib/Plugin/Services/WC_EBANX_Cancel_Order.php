@@ -32,6 +32,9 @@ class WC_EBANX_Cancel_Order {
 	 * @return string
 	 */
 	private static function get_cancel_button_url( $order ) {
-		return get_site_url() . '?ebanx=cancel-order&user_id=' . $order->get_user_id() . '&order_id=' . $order->get_id();
+		return wp_nonce_url(
+			get_site_url() . '?ebanx=cancel-order&user_id=' . $order->get_user_id() . '&order_id=' . $order->get_id(),
+			'ebanx_cancel_order_' . $order->get_id()
+		);
 	}
 }

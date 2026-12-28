@@ -279,6 +279,15 @@ jQuery( function($) {
 		var amount = self.attr('data-amount');
 		var currency = self.attr('data-currency');
 		var order_id = self.attr('data-order-id');
+		var order_key = '';
+		if ( order_id && typeof window !== 'undefined' && window.location && window.location.search ) {
+			if ( typeof URLSearchParams !== 'undefined' ) {
+				order_key = new URLSearchParams( window.location.search ).get( 'key' ) || '';
+			} else {
+				var keyMatch = window.location.search.match( /[?&]key=([^&]+)/ );
+				order_key = keyMatch ? decodeURIComponent( keyMatch[1] ) : '';
+			}
+		}
 		var text = self.parents( '.payment_box' ).find( '#converted-amount' );
 		var spinner = self.parents('.payment_box').find('.ebanx-spinner');
 
@@ -293,7 +302,8 @@ jQuery( function($) {
         country: country,
         amount: amount,
         currency: currency,
-        order_id: order_id
+        order_id: order_id,
+        order_key: order_key
       }
 		})
 			.done(function (data) {

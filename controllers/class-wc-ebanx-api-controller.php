@@ -52,9 +52,13 @@ class WC_EBANX_Api_Controller {
 	public function retrieve_logs() {
 		header( 'Content-Type: application/json' );
 
-		if ( empty( WC_EBANX_Request::has( 'integration_key' ) )
-			|| ( WC_EBANX_Request::read( 'integration_key' ) !== $this->config->settings['live_private_key']
-			&& WC_EBANX_Request::read( 'integration_key' ) !== $this->config->settings['sandbox_private_key'] ) ) {
+		$live_key    = isset( $this->config->settings['live_private_key'] ) ? $this->config->settings['live_private_key'] : '';
+		$sandbox_key = isset( $this->config->settings['sandbox_private_key'] ) ? $this->config->settings['sandbox_private_key'] : '';
+		$request_key = WC_EBANX_Request::has( 'integration_key' ) ? WC_EBANX_Request::read( 'integration_key' ) : '';
+
+		if ( empty( $request_key )
+			|| ( $request_key !== $live_key
+			&& $request_key !== $sandbox_key ) ) {
 			die( json_encode( [] ) );
 		}
 
@@ -74,6 +78,18 @@ class WC_EBANX_Api_Controller {
 	 * @return void
 	 */
 	public function capture_payment( $order_id ) {
+		$order_id  = absint( $order_id );
+		$raw_nonce = WC_EBANX_Request::read( '_wpnonce', '' );
+		$nonce     = is_string( $raw_nonce ) ? sanitize_text_field( wp_unslash( $raw_nonce ) ) : '';
+
+		if ( $order_id <= 0
+			|| ! current_user_can( 'administrator' )
+			|| ! wp_verify_nonce( $nonce, 'ebanx_capture_payment_' . $order_id )
+		) {
+			wp_redirect( get_site_url() );
+			return;
+		}
+
 		WC_EBANX_Capture_Payment::capture_payment( $order_id );
 
 		wp_redirect( $this->get_admin_order_url( $order_id ) );
@@ -86,7 +102,13 @@ class WC_EBANX_Api_Controller {
 	 * @return String
 	 */
 	public function get_admin_order_url( $order_id ) {
-		return admin_url() . 'post.php?post=' . $order_id . '&action=edit';
+		$order = wc_get_order( absint( $order_id ) );
+
+		if ( $order instanceof WC_Order ) {
+			return $order->get_edit_order_url();
+		}
+
+		return admin_url( 'post.php?post=' . absint( $order_id ) . '&action=edit' );
 	}
 
 	/**
@@ -98,16 +120,38 @@ class WC_EBANX_Api_Controller {
 	 * @return void
 	 */
 	public function cancel_order( $order_id, $user_id ) {
-		$order = new WC_Order( $order_id );
-		if ( get_current_user_id() != $user_id
-			|| $order->get_status() !== 'on-hold'
-			|| ! in_array( $order->get_payment_method(), WC_EBANX_Constants::$cash_payment_gateways_code )
-			) {
+		$order_id        = absint( $order_id );
+		$user_id         = absint( $user_id );
+		$current_user_id = (int) get_current_user_id();
+		$raw_nonce       = WC_EBANX_Request::read( '_wpnonce', '' );
+		$nonce           = is_string( $raw_nonce ) ? sanitize_text_field( wp_unslash( $raw_nonce ) ) : '';
+
+		if ( $order_id <= 0
+			|| $current_user_id <= 0
+			|| $current_user_id !== $user_id
+			|| ! wp_verify_nonce( $nonce, 'ebanx_cancel_order_' . $order_id )
+		) {
 			wp_redirect( get_site_url() );
 			return;
 		}
 
-		$hash = get_post_meta( $order_id, '_ebanx_payment_hash', true );
+		$order = wc_get_order( $order_id );
+
+		if ( ! $order instanceof WC_Order
+			|| (int) $order->get_user_id() !== $current_user_id
+			|| $order->get_status() !== 'on-hold'
+			|| ! in_array( $order->get_payment_method(), WC_EBANX_Constants::$cash_payment_gateways_code, true )
+		) {
+			wp_redirect( get_site_url() );
+			return;
+		}
+
+		$hash = $order->get_meta( '_ebanx_payment_hash', true );
+
+		if ( empty( $hash ) ) {
+			wp_redirect( get_site_url() );
+			return;
+		}
 
 		$ebanx = ( new WC_EBANX_Api( $this->config ) )->ebanx();
 

@@ -254,8 +254,13 @@ class WC_EBANX_Payment_Adapter {
 	 * @throws Exception Throws parameter missing exception.
 	 */
 	public static function get_brazilian_document( $configs, $names, $gateway_id ) {
-		$cpf  = \WC_EBANX_Request::read( $names['ebanx_billing_brazil_document'], null ) ?: \WC_EBANX_Request::read( $gateway_id, null )['ebanx_billing_brazil_document'];
-		$cnpj = \WC_EBANX_Request::read( $names['ebanx_billing_brazil_cnpj'], null ) ?: \WC_EBANX_Request::read( $gateway_id, null )['ebanx_billing_brazil_cnpj'];
+		$gateway_data = \WC_EBANX_Request::read( $gateway_id, array() );
+		if ( ! is_array( $gateway_data ) ) {
+			$gateway_data = array();
+		}
+
+		$cpf  = \WC_EBANX_Request::read( $names['ebanx_billing_brazil_document'], null ) ?: ( isset( $gateway_data['ebanx_billing_brazil_document'] ) ? $gateway_data['ebanx_billing_brazil_document'] : null );
+		$cnpj = \WC_EBANX_Request::read( $names['ebanx_billing_brazil_cnpj'], null ) ?: ( isset( $gateway_data['ebanx_billing_brazil_cnpj'] ) ? $gateway_data['ebanx_billing_brazil_cnpj'] : null );
 
 		$person_type = static::get_person_type( $configs, $names );
 
@@ -265,7 +270,7 @@ class WC_EBANX_Payment_Adapter {
 		if (
 			( Person::TYPE_BUSINESS === $person_type
 				&& ( ! $has_cnpj || ( empty( \WC_EBANX_Request::read( 'billing_company', null ) )
-						&& empty( \WC_EBANX_Request::read( $gateway_id, null )['billing_company'] ) ) ) )
+						&& empty( $gateway_data['billing_company'] ) ) ) )
 			|| ( Person::TYPE_PERSONAL === $person_type && ! $has_cpf )
 		) {
 			throw new Exception( 'INVALID-FIELDS' );

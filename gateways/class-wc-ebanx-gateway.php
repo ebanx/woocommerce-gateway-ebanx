@@ -19,16 +19,75 @@ add_action( 'wp_ajax_ebanx_update_converted_value', 'ebanx_update_converted_valu
  * @throws Exception Param not found.
  */
 function ebanx_update_converted_value() {
-	$country = WC_EBANX_Request::read( 'country' );
-	$gateway_class_name = 'WC_EBANX_Credit_Card_' . strtoupper( $country ) . '_Gateway';
-	$gateway = new $gateway_class_name();
+	$country = strtolower( sanitize_text_field( WC_EBANX_Request::read( 'country', '' ) ) );
 
-	echo $gateway->checkout_rate_conversion( // phpcs:ignore WordPress.XSS.EscapeOutput
-		WC_EBANX_Request::read( 'currency' ),
+	if ( ! in_array( $country, WC_EBANX_Constants::$credit_card_countries, true ) ) {
+		wp_die( '', 400 );
+	}
+
+	$currency = strtoupper( sanitize_text_field( WC_EBANX_Request::read( 'currency', '' ) ) );
+
+	if ( ! in_array( $currency, WC_EBANX_Constants::$credit_card_currencies, true ) ) {
+		wp_die( '', 400 );
+	}
+
+	$raw_instalments = WC_EBANX_Request::read( 'instalments', '1' );
+
+	if ( is_int( $raw_instalments ) ) {
+		$instalments = $raw_instalments;
+	} elseif ( is_string( $raw_instalments ) && 1 === preg_match( '/^[1-9]\d*$/', trim( $raw_instalments ) ) ) {
+		$instalments = (int) trim( $raw_instalments );
+	} else {
+		wp_die( '', 400 );
+	}
+
+	$max_instalments = isset( WC_EBANX_Constants::$max_instalments[ $country ] )
+		? (int) WC_EBANX_Constants::$max_instalments[ $country ]
+		: 1;
+
+	if ( $instalments < 1 || $instalments > $max_instalments ) {
+		wp_die( '', 400 );
+	}
+
+	$raw_order_id = WC_EBANX_Request::read( 'order_id', '' );
+
+	if ( '' !== $raw_order_id && null !== $raw_order_id ) {
+		$order_id = absint( $raw_order_id );
+		$order    = $order_id > 0 ? wc_get_order( $order_id ) : false;
+
+		if ( ! $order instanceof WC_Order ) {
+			wp_die( '', 403 );
+		}
+
+		$current_user_id = (int) get_current_user_id();
+		$order_key       = sanitize_text_field(
+			WC_EBANX_Request::read( 'order_key', WC_EBANX_Request::read( 'key', '' ) )
+		);
+		$is_owner        = $current_user_id > 0 && (int) $order->get_user_id() === $current_user_id;
+		$has_valid_key   = '' !== $order_key && hash_equals( (string) $order->get_order_key(), $order_key );
+
+		if ( ! $is_owner && ! $has_valid_key && ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_die( '', 403 );
+		}
+	}
+
+	$gateway_class_name = 'WC_EBANX_Credit_Card_' . strtoupper( $country ) . '_Gateway';
+
+	if ( ! class_exists( $gateway_class_name ) ) {
+		wp_die( '', 400 );
+	}
+
+	$gateway   = new $gateway_class_name();
+	$converted = $gateway->checkout_rate_conversion(
+		$currency,
 		false,
-		$country, // phpcs:ignore WordPress.XSS.EscapeOutput
-		WC_EBANX_Request::read( 'instalments' ) // phpcs:ignore WordPress.XSS.EscapeOutput
+		$country,
+		$instalments
 	);
+
+	if ( null !== $converted && '' !== $converted ) {
+		echo wp_kses_post( (string) $converted );
+	}
 
 	wp_die();
 }
