@@ -107,7 +107,14 @@ class WC_EBANX_Efectivo_Gateway extends WC_EBANX_New_Gateway {
 				'url_basic'      => $efectivo_basic,
 				'url_pdf'        => $efectivo_pdf,
 				'url_print'      => $efectivo_print,
-				'url_iframe'     => get_site_url() . '/?ebanx=order-received&hash=' . $efectivo_hash,
+				'url_iframe'     => add_query_arg(
+					array(
+						'ebanx'     => 'order-received',
+						'hash'      => $efectivo_hash,
+						'order_key' => $order->get_order_key(),
+					),
+					get_site_url() . '/'
+				),
 				'customer_email' => $customer_email,
 			),
 			'order_status' => $order->get_status(),

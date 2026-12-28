@@ -109,7 +109,14 @@ class WC_EBANX_Spei_Gateway extends WC_EBANX_New_Gateway {
 				'url_basic'      => $spei_basic,
 				'url_pdf'        => $spei_pdf,
 				'url_print'      => $spei_print,
-				'url_iframe'     => get_site_url() . '/?ebanx=order-received&hash=' . $spei_hash,
+				'url_iframe'     => add_query_arg(
+					array(
+						'ebanx'     => 'order-received',
+						'hash'      => $spei_hash,
+						'order_key' => $order->get_order_key(),
+					),
+					get_site_url() . '/'
+				),
 				'customer_email' => $customer_email,
 				'customer_name'  => $customer_name,
 				'due_date'       => $spei_due_date,

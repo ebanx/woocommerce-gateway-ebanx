@@ -100,7 +100,14 @@ class WC_EBANX_Pagoefectivo_Gateway extends WC_EBANX_New_Gateway {
 		$data = array(
 			'data'         => array(
 				'url_basic'      => $pagoefectivo_url,
-				'url_iframe'     => get_site_url() . '/?ebanx=order-received&hash=' . $pagoefectivo_hash,
+				'url_iframe'     => add_query_arg(
+					array(
+						'ebanx'     => 'order-received',
+						'hash'      => $pagoefectivo_hash,
+						'order_key' => $order->get_order_key(),
+					),
+					get_site_url() . '/'
+				),
 				'customer_email' => $order->get_billing_email(),
 			),
 			'order_status' => $order->get_status(),
