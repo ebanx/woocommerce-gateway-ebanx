@@ -219,7 +219,7 @@ class WC_EBANX_Api_Controller {
 		if ( ! headers_sent() ) {
 			$frame_ancestors = array( "'self'" );
 			if ( function_exists( 'home_url' ) ) {
-				$home_parts = parse_url( home_url() );
+				$home_parts = function_exists( 'wp_parse_url' ) ? wp_parse_url( home_url() ) : parse_url( home_url() );
 				if ( is_array( $home_parts ) && ! empty( $home_parts['scheme'] ) && ! empty( $home_parts['host'] ) ) {
 					$home_origin = $home_parts['scheme'] . '://' . $home_parts['host'];
 					if ( ! empty( $home_parts['port'] ) ) {
@@ -233,7 +233,8 @@ class WC_EBANX_Api_Controller {
 			header( "Content-Security-Policy: default-src 'self' https://print.ebanx.com https://sandbox.ebanx.com data: 'unsafe-inline'; script-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors " . implode( ' ', $frame_ancestors ) );
 		}
 
-		echo wp_kses( $ticket_html, self::get_ticket_allowed_html() );
+		$allowed_protocols = array_merge( wp_allowed_protocols(), array( 'data' ) );
+		echo wp_kses( $ticket_html, self::get_ticket_allowed_html(), $allowed_protocols );
 	}
 
 	/**
