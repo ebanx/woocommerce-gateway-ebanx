@@ -87,21 +87,47 @@ abstract class WC_EBANX_Helper {
 	/**
 	 * Get post id from meta key and value
 	 *
-	 * @param string $key
-	 * @param mixed  $value
+	 * @param string     $key
+	 * @param mixed      $value
+	 * @param array|null $post_types Optional list of post types to restrict lookup.
 	 * @return int|bool
 	 */
-	public static function get_post_id_by_meta_key_and_value( $key, $value ) {
-		global $wpdb;
-		$meta = $wpdb->get_results( 'SELECT * FROM `' . $wpdb->postmeta . "` WHERE meta_key='" . esc_sql( $key ) . "' AND meta_value='" . esc_sql( $value ) . "'" );
-		if ( is_array( $meta ) && ! empty( $meta ) && isset( $meta[0] ) ) {
-			$meta = $meta[0];
-		}
-		if ( is_object( $meta ) ) {
-			return $meta->post_id;
-		} else {
+	public static function get_post_id_by_meta_key_and_value( $key, $value, $post_types = null ) {
+		if ( ! function_exists( 'get_posts' ) ) {
 			return false;
 		}
+
+		if ( ! is_array( $post_types ) || empty( $post_types ) ) {
+			$post_types = function_exists( 'get_post_types' )
+				? array_values( get_post_types( array(), 'names' ) )
+				: array( 'shop_order', 'shop_order_placehold' );
+		}
+
+		$post_statuses = function_exists( 'get_post_stati' )
+			? array_values( array_unique( array_merge( array_keys( get_post_stati() ), array( 'trash' ) ) ) )
+			: array( 'any', 'trash' );
+
+		$posts = get_posts(
+			array(
+				'post_type'              => $post_types,
+				'post_status'            => $post_statuses,
+				'posts_per_page'         => 1,
+				'fields'                 => 'ids',
+				'no_found_rows'          => true,
+				'suppress_filters'       => true,
+				'update_post_term_cache' => false,
+				'update_post_meta_cache' => false,
+				'meta_query'             => array(
+					array(
+						'key'     => (string) $key,
+						'value'   => (string) $value,
+						'compare' => '=',
+					),
+				),
+			)
+		);
+
+		return is_array( $posts ) && ! empty( $posts ) ? absint( $posts[0] ) : false;
 	}
 
 	/**
@@ -177,7 +203,11 @@ abstract class WC_EBANX_Helper {
 			}
 		}
 
-		$legacy_id = self::get_post_id_by_meta_key_and_value( $key, $value );
+		$legacy_id = self::get_post_id_by_meta_key_and_value(
+			$key,
+			$value,
+			array( 'shop_order', 'shop_order_placehold' )
+		);
 		if ( $legacy_id ) {
 			$order_id = absint( $legacy_id );
 			if ( $order_id > 0 && function_exists( 'wc_get_order' ) ) {

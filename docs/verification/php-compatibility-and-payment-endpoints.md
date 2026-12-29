@@ -91,11 +91,20 @@ Verify on a real WooCommerce store with **HPOS enabled** (`woocommerce_custom_or
 - **Order CRUD reads & lookups:** `thankyou_page()`, `WC_EBANX_Helper::get_order_id_by_meta_key_and_value()`, `WC_EBANX_Api_Controller::find_order_by_payment_hash()`, `WC_EBANX_Payment_Adapter`, `WC_EBANX_Payment_Validator`, `WC_EBANX_My_Account::order_details()`, `WC_EBANX::ebanx_admin_order_details()`, and `WC_EBANX_Payment_By_Link::can_create_payment()` all operate cleanly on HPOS orders under `E_ALL` with zero plugin warnings/deprecations.
 - **Legacy `postmeta` fallback & isolation:** Pre-migration orders with metadata stored only in `wp_postmeta` remain readable via `WC_EBANX_Helper::get_order_meta()` and resolvable via `get_order_id_by_meta_key_and_value()`, while unrelated `wp_posts` rows (e.g., `post_type = 'post'`) never leak metadata or resolve as orders.
 
-## 7. Evidence / Done Gate
+## 7. Parameterized SQL Queries (`WC_EBANX_Database` & `WC_EBANX_Helper`)
+
+- **`WC_EBANX_Database::select()` & `truncate()`:**
+  - Confirm structured `array( 'integration_key' => $key )` selects and deletes only matching rows via `$wpdb->prepare()` / `$wpdb->delete()`, with **zero** `$wpdb->prepare()` `doing_it_wrong` notices.
+  - Confirm raw SQL strings, unknown table aliases, and disallowed column names are rejected without executing SQL.
+  - Confirm SQL-injection-like `integration_key` values (e.g. `' OR '1'='1`) are safely bound as literals and cannot read or delete other rows.
+- **`WC_EBANX_Helper::get_post_id_by_meta_key_and_value()`:**
+  - Confirm native WordPress `get_posts()` `meta_query` lookup returns the exact matching `post_id` (including trashed orders), restricts order-specific fallback in `get_order_id_by_meta_key_and_value()` to `shop_order`/`shop_order_placehold` so newer unrelated posts cannot shadow orders, and safely treats SQL metacharacters as literals.
+
+## 8. Evidence / Done Gate
 
 Before merging and releasing, record on the PR:
 
 1. Exact tested commit SHA and runtime/dependency versions (PHP, WordPress, WooCommerce, Node).
-2. Named test cases covering Sections 2–6 with explicit `PASS`/`FAIL` counts and **zero** PHP warnings, deprecations, or fatals in logs.
+2. Named test cases covering Sections 2–7 with explicit `PASS`/`FAIL` counts and **zero** PHP warnings, deprecations, or fatals in logs.
 3. Sanitized request/response fixtures (no live/sandbox keys, card numbers, or PII).
 4. Automated test results (PHPUnit / integration / JS unit suites) and live local WP/WooCommerce verification evidence.

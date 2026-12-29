@@ -52,17 +52,18 @@ class WC_EBANX_Api_Controller {
 	public function retrieve_logs() {
 		header( 'Content-Type: application/json' );
 
-		$live_key    = isset( $this->config->settings['live_private_key'] ) ? $this->config->settings['live_private_key'] : '';
-		$sandbox_key = isset( $this->config->settings['sandbox_private_key'] ) ? $this->config->settings['sandbox_private_key'] : '';
+		$live_key    = isset( $this->config->settings['live_private_key'] ) ? (string) $this->config->settings['live_private_key'] : '';
+		$sandbox_key = isset( $this->config->settings['sandbox_private_key'] ) ? (string) $this->config->settings['sandbox_private_key'] : '';
 		$request_key = WC_EBANX_Request::has( 'integration_key' ) ? WC_EBANX_Request::read( 'integration_key' ) : '';
 
-		if ( empty( $request_key )
-			|| ( $request_key !== $live_key
-			&& $request_key !== $sandbox_key ) ) {
+		$is_valid_live    = is_string( $request_key ) && '' !== $live_key && hash_equals( $live_key, $request_key );
+		$is_valid_sandbox = is_string( $request_key ) && '' !== $sandbox_key && hash_equals( $sandbox_key, $request_key );
+
+		if ( ! is_string( $request_key ) || '' === $request_key || ( ! $is_valid_live && ! $is_valid_sandbox ) ) {
 			die( json_encode( [] ) );
 		}
 
-		$where = "integration_key = '" . WC_EBANX_Request::read( 'integration_key' ) . "'";
+		$where = array( 'integration_key' => $request_key );
 		$logs  = WC_EBANX_Database::select( 'logs', $where );
 
 		WC_EBANX_Database::truncate( 'logs', $where );
