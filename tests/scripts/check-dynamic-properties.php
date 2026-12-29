@@ -3,24 +3,32 @@
  * Static tokenizer scan ensuring plugin classes do not assign undeclared
  * dynamic properties ($this->prop = ...), which emit E_DEPRECATED on PHP 8.2+.
  *
- * Excludes vendor/ and tests/.
+ * Usage:
+ *   php tests/scripts/check-dynamic-properties.php [target_dir]
+ *
+ * When invoked without arguments, scans the repository root excluding
+ * vendor/, .git/, node_modules/, and tests/.
  */
 
-$root = realpath( __DIR__ . '/../..' );
-if ( ! $root ) {
-	fwrite( STDERR, "Could not resolve repository root.\n" );
+$is_custom_target = isset( $argv[1] ) && '' !== $argv[1];
+$root             = $is_custom_target ? realpath( $argv[1] ) : realpath( __DIR__ . '/../..' );
+if ( ! $root || ! is_dir( $root ) ) {
+	fwrite( STDERR, "Could not resolve target directory.\n" );
 	exit( 1 );
 }
 
-$start = microtime( true );
-$files = array();
+$start         = microtime( true );
+$files         = array();
+$excluded_dirs = $is_custom_target
+	? array( '.git', 'vendor', 'node_modules' )
+	: array( 'vendor', '.git', 'node_modules', 'tests' );
 
 $iterator = new RecursiveIteratorIterator(
 	new RecursiveCallbackFilterIterator(
 		new RecursiveDirectoryIterator( $root, FilesystemIterator::SKIP_DOTS ),
-		function ( SplFileInfo $current ) {
+		function ( SplFileInfo $current ) use ( $excluded_dirs ) {
 			if ( $current->isDir() ) {
-				return ! in_array( $current->getFilename(), array( 'vendor', '.git', 'node_modules', 'tests' ), true );
+				return ! in_array( $current->getFilename(), $excluded_dirs, true );
 			}
 			return 'php' === strtolower( $current->getExtension() );
 		}
@@ -40,9 +48,13 @@ foreach ( $files as $path ) {
 	$tokens = token_get_all( $code );
 	$count  = count( $tokens );
 
-	$current_class = null;
-	$brace_depth   = 0;
-	$class_depth   = null;
+	$current_class   = null;
+	$brace_depth     = 0;
+	$paren_depth     = 0;
+	$bracket_depth   = 0;
+	$class_depth     = null;
+	$in_function_sig = false;
+	$in_prop_default = false;
 
 	for ( $i = 0; $i < $count; $i++ ) {
 		$tok = $tokens[ $i ];
@@ -87,8 +99,10 @@ foreach ( $files as $path ) {
 					$k++;
 				}
 
-				$current_class = $name;
-				$class_depth   = $brace_depth + 1;
+				$current_class   = $name;
+				$class_depth     = $brace_depth + 1;
+				$in_function_sig = false;
+				$in_prop_default = false;
 				if ( ! isset( $classes[ $current_class ] ) ) {
 					$classes[ $current_class ] = array(
 						'parent'  => $parent,
@@ -100,15 +114,38 @@ foreach ( $files as $path ) {
 			continue;
 		}
 
+		if ( '(' === $tok ) {
+			$paren_depth++;
+			continue;
+		}
+		if ( ')' === $tok ) {
+			$paren_depth = max( 0, $paren_depth - 1 );
+			continue;
+		}
+		if ( '[' === $tok ) {
+			$bracket_depth++;
+			continue;
+		}
+		if ( ']' === $tok ) {
+			$bracket_depth = max( 0, $bracket_depth - 1 );
+			continue;
+		}
+
 		if ( '{' === $tok || ( is_array( $tok ) && in_array( $tok[0], array( T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES ), true ) ) ) {
+			if ( null !== $class_depth && $brace_depth === $class_depth ) {
+				$in_function_sig = false;
+				$in_prop_default = false;
+			}
 			$brace_depth++;
 			continue;
 		}
 		if ( '}' === $tok ) {
 			$brace_depth--;
 			if ( null !== $class_depth && $brace_depth < $class_depth ) {
-				$current_class = null;
-				$class_depth   = null;
+				$current_class   = null;
+				$class_depth     = null;
+				$in_function_sig = false;
+				$in_prop_default = false;
 			}
 			continue;
 		}
@@ -117,11 +154,33 @@ foreach ( $files as $path ) {
 			continue;
 		}
 
-		// Class-level property declarations occur at $brace_depth === $class_depth.
-		if ( $brace_depth === $class_depth && is_array( $tok ) && T_VARIABLE === $tok[0] ) {
-			$prop = ltrim( $tok[1], '$' );
-			$classes[ $current_class ]['props'][ $prop ] = true;
-			continue;
+		if ( $brace_depth === $class_depth && 0 === $paren_depth && 0 === $bracket_depth ) {
+			if ( is_array( $tok ) && T_FUNCTION === $tok[0] ) {
+				$in_function_sig = true;
+				$in_prop_default = false;
+				continue;
+			}
+			if ( ';' === $tok ) {
+				$in_function_sig = false;
+				$in_prop_default = false;
+				continue;
+			}
+			if ( ',' === $tok && ! $in_function_sig ) {
+				$in_prop_default = false;
+				continue;
+			}
+			if ( '=' === $tok && ! $in_function_sig ) {
+				$in_prop_default = true;
+				continue;
+			}
+
+			// Class-level property declarations occur at $brace_depth === $class_depth,
+			// outside method signatures, parentheses, brackets, and default-value expressions.
+			if ( ! $in_function_sig && ! $in_prop_default && is_array( $tok ) && T_VARIABLE === $tok[0] ) {
+				$prop = ltrim( $tok[1], '$' );
+				$classes[ $current_class ]['props'][ $prop ] = true;
+				continue;
+			}
 		}
 
 		// Method-level $this->prop = ... assignments occur at $brace_depth > $class_depth.
@@ -156,23 +215,23 @@ foreach ( $files as $path ) {
 
 // Known properties inherited from external WooCommerce base classes (WC_Payment_Gateway / WC_Settings_API).
 $wc_gateway_props = array(
-	'id'                 => true,
-	'icon'               => true,
-	'has_fields'         => true,
-	'countries'          => true,
-	'method_title'       => true,
-	'method_description' => true,
-	'supports'           => true,
-	'title'              => true,
-	'description'        => true,
-	'enabled'            => true,
-	'settings'           => true,
-	'form_fields'        => true,
-	'plugin_id'          => true,
-	'errors'             => true,
-	'order_button_text'  => true,
+	'id'                   => true,
+	'icon'                 => true,
+	'has_fields'           => true,
+	'countries'            => true,
+	'method_title'         => true,
+	'method_description'   => true,
+	'supports'             => true,
+	'title'                => true,
+	'description'          => true,
+	'enabled'              => true,
+	'settings'             => true,
+	'form_fields'          => true,
+	'plugin_id'            => true,
+	'errors'               => true,
+	'order_button_text'    => true,
 	'view_transaction_url' => true,
-	'max_amount'         => true,
+	'max_amount'           => true,
 );
 
 $has_prop = function ( $class_name, $prop ) use ( &$has_prop, $classes, $wc_gateway_props ) {

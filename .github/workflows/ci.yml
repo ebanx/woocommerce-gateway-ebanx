@@ -20,6 +20,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # Matches the 5 supported minor tracks from docs/verification/verification-stack-design.md.
+        # shivammathur/setup-php resolves the latest patch per minor track on ubuntu-24.04 and
+        # prints exact `php -v` in every run; exact patch pins apply to containerized L3 profiles.
         php:
           - '7.3'
           - '8.0'
@@ -44,11 +47,14 @@ jobs:
       - name: L1 — PHP syntax lint
         run: bash tests/scripts/lint-php.sh
 
+      - name: L1 — Dynamic property scanner self-test (negative + positive fixtures)
+        run: php tests/scripts/test-dynamic-properties-scanner.php
+
       - name: L1 — Dynamic property AST scan
         run: php tests/scripts/check-dynamic-properties.php
 
   l1-js:
-    name: Node 22.12.0 (L1 JS Lint)
+    name: Node 22.12.0 (L1 JS Syntax Check)
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
@@ -64,5 +70,7 @@ jobs:
           echo "Commit: ${GITHUB_SHA}"
           node -v
 
+      # Scoped to `node --check` syntax validation (zero npm install / avoids legacy eslint@5.14.0
+      # in tests/package.json); ESLint modernization is deferred to the package/Cypress slice.
       - name: L1 — JavaScript syntax check (assets/js)
         run: node tests/scripts/lint-js.mjs
