@@ -234,4 +234,53 @@ abstract class WC_EBANX_Helper {
 	private static function get_config_value( $index, $config ) {
 		return array_key_exists( $index, $config ) ? $config[ $index ] : '';
 	}
+
+	/**
+	 * Performs a safe redirect allowing only WordPress-configured local hosts
+	 * (home_url, site_url, admin_url) so split-origin storefronts still reach
+	 * local admin/account pages without broadly allowlisting external hosts.
+	 *
+	 * @param string $location
+	 * @param int    $status
+	 *
+	 * @return bool
+	 */
+	public static function safe_redirect( $location, $status = 302 ) {
+		$local_hosts = array();
+		$local_urls  = array();
+
+		if ( function_exists( 'home_url' ) ) {
+			$local_urls[] = home_url();
+		}
+		if ( function_exists( 'site_url' ) ) {
+			$local_urls[] = site_url();
+		}
+		if ( function_exists( 'admin_url' ) ) {
+			$local_urls[] = admin_url();
+		}
+
+		foreach ( $local_urls as $url ) {
+			$host = function_exists( 'wp_parse_url' ) ? wp_parse_url( $url, PHP_URL_HOST ) : parse_url( $url, PHP_URL_HOST );
+			if ( is_string( $host ) && '' !== $host ) {
+				$local_hosts[] = $host;
+			}
+		}
+
+		$local_hosts = array_values( array_unique( $local_hosts ) );
+		$filter      = function ( $hosts ) use ( $local_hosts ) {
+			return array_values( array_unique( array_merge( (array) $hosts, $local_hosts ) ) );
+		};
+
+		if ( function_exists( 'add_filter' ) ) {
+			add_filter( 'allowed_redirect_hosts', $filter );
+		}
+
+		try {
+			return wp_safe_redirect( $location, $status );
+		} finally {
+			if ( function_exists( 'remove_filter' ) ) {
+				remove_filter( 'allowed_redirect_hosts', $filter );
+			}
+		}
+	}
 }

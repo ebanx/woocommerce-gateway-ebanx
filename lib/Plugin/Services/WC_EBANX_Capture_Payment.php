@@ -99,7 +99,7 @@ class WC_EBANX_Capture_Payment {
 		$order_id = absint( $order_id );
 
 		if ( $order_id <= 0 || ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_redirect( get_site_url() );
+			WC_EBANX_Helper::safe_redirect( get_site_url() );
 			return;
 		}
 
@@ -109,14 +109,14 @@ class WC_EBANX_Capture_Payment {
 			|| ! in_array( $order->get_status(), (array) $allowed_statuses, true )
 			|| strpos( $order->get_payment_method(), 'ebanx-credit-card' ) !== 0
 		) {
-			wp_redirect( get_site_url() );
+			WC_EBANX_Helper::safe_redirect( get_site_url() );
 			return;
 		}
 
 		$payment_hash = $order->get_meta( '_ebanx_payment_hash', true );
 
 		if ( empty( $payment_hash ) ) {
-			wp_redirect( get_site_url() );
+			WC_EBANX_Helper::safe_redirect( get_site_url() );
 			return;
 		}
 
@@ -125,7 +125,7 @@ class WC_EBANX_Capture_Payment {
 		$payment_data = $ebanx->paymentInfo()->findByHash( $payment_hash );
 
 		if ( empty( $payment_data['payment']['capture_available'] ) ) {
-			wp_redirect( get_site_url() );
+			WC_EBANX_Helper::safe_redirect( get_site_url() );
 			return;
 		}
 
