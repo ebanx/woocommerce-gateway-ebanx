@@ -158,7 +158,7 @@ WHERE table_name = %s AND column_name = 'integration_key'", $table_name
 
 		if ( empty( $conditions ) ) {
 			// @codingStandardsIgnoreLine
-			return $wpdb->query( $wpdb->prepare( 'DELETE FROM %i', $table_name ) );
+			return $wpdb->query( "DELETE FROM `{$table_name}`" );
 		}
 
 		$formats = array_fill( 0, count( $conditions ), '%s' );
@@ -185,39 +185,19 @@ WHERE table_name = %s AND column_name = 'integration_key'", $table_name
 
 		if ( empty( $conditions ) ) {
 			// @codingStandardsIgnoreLine
-			return $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i', $table_name ) );
+			return $wpdb->get_results( "SELECT * FROM `{$table_name}`" );
 		}
 
-		if ( 1 === count( $conditions ) && isset( $conditions['integration_key'] ) ) {
-			return $wpdb->get_results(
-				$wpdb->prepare(
-					'SELECT * FROM %i WHERE integration_key = %s',
-					$table_name,
-					$conditions['integration_key']
-				)
-			);
+		$clauses = array();
+		$values  = array();
+		foreach ( $conditions as $column => $value ) {
+			$clauses[] = "`{$column}` = %s";
+			$values[]  = $value;
 		}
 
-		if ( 1 === count( $conditions ) && isset( $conditions['event'] ) ) {
-			return $wpdb->get_results(
-				$wpdb->prepare(
-					'SELECT * FROM %i WHERE event = %s',
-					$table_name,
-					$conditions['event']
-				)
-			);
-		}
+		$sql = "SELECT * FROM `{$table_name}` WHERE " . implode( ' AND ', $clauses );
 
-		if ( 1 === count( $conditions ) && isset( $conditions['id'] ) ) {
-			return $wpdb->get_results(
-				$wpdb->prepare(
-					'SELECT * FROM %i WHERE id = %d',
-					$table_name,
-					absint( $conditions['id'] )
-				)
-			);
-		}
-
-		return array();
+		// @codingStandardsIgnoreLine
+		return $wpdb->get_results( $wpdb->prepare( $sql, $values ) );
 	}
 }
