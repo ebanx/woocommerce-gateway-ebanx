@@ -1,0 +1,76 @@
+name: Verification Stack
+
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verification-stack-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  l1-php:
+    name: PHP ${{ matrix.php }} (L1 Static)
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        # Matches the 5 supported minor tracks from docs/verification/verification-stack-design.md.
+        # shivammathur/setup-php resolves the latest patch per minor track on ubuntu-24.04 and
+        # prints exact `php -v` in every run; exact patch pins apply to containerized L3 profiles.
+        php:
+          - '7.3'
+          - '8.0'
+          - '8.2'
+          - '8.4'
+          - '8.5'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP ${{ matrix.php }}
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+
+      - name: Record runtime metadata
+        run: |
+          echo "Commit: ${GITHUB_SHA}"
+          php -v
+
+      - name: L1 — PHP syntax lint
+        run: bash tests/scripts/lint-php.sh
+
+      - name: L1 — Dynamic property scanner self-test (negative + positive fixtures)
+        run: php tests/scripts/test-dynamic-properties-scanner.php
+
+      - name: L1 — Dynamic property AST scan
+        run: php tests/scripts/check-dynamic-properties.php
+
+  l1-js:
+    name: Node 22.12.0 (L1 JS Syntax Check)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22.12.0
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.12.0'
+
+      - name: Record runtime metadata
+        run: |
+          echo "Commit: ${GITHUB_SHA}"
+          node -v
+
+      # Scoped to `node --check` syntax validation (zero npm install / avoids legacy eslint@5.14.0
+      # in tests/package.json); ESLint modernization is deferred to the package/Cypress slice.
+      - name: L1 — JavaScript syntax check (assets/js)
+        run: node tests/scripts/lint-js.mjs
