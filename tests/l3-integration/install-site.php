@@ -95,9 +95,11 @@ $ensure_user( 'manager', 'manager@ebanx-l3.local', 'ebanx-l3-manager-pass', 'sho
 $ensure_user( 'customer', 'customer@ebanx-l3.local', 'ebanx-l3-customer-pass', 'customer' );
 $ensure_user( 'subscriber', 'subscriber@ebanx-l3.local', 'ebanx-l3-sub-pass', 'subscriber' );
 
-// Configure WooCommerce currency & storage mode.
+// Configure WooCommerce currency, store visibility, & storage mode.
 update_option( 'woocommerce_currency', 'BRL' );
 update_option( 'woocommerce_default_country', 'BR:PR' );
+update_option( 'woocommerce_coming_soon', 'no' );
+update_option( 'woocommerce_store_pages_only', 'no' );
 
 if ( 'hpos' === $storage_mode ) {
 	update_option( 'woocommerce_custom_orders_table_enabled', 'yes' );
@@ -121,7 +123,7 @@ if ( 'hpos' === $storage_mode ) {
 	update_option( 'woocommerce_feature_custom_order_tables_enabled', 'no' );
 }
 
-// Activate EBANX plugin.
+// Activate EBANX plugin and ensure custom tables (e.g. wp_ebanx_logs) exist.
 $ebanx_plugin = 'woocommerce-gateway-ebanx/woocommerce-gateway-ebanx.php';
 if ( ! is_plugin_active( $ebanx_plugin ) ) {
 	$activated = activate_plugin( $ebanx_plugin, '', false, true );
@@ -129,6 +131,9 @@ if ( ! is_plugin_active( $ebanx_plugin ) ) {
 		fwrite( STDERR, 'Failed to activate EBANX plugin: ' . $activated->get_error_message() . "\n" );
 		exit( 1 );
 	}
+}
+if ( class_exists( 'WC_EBANX_Database' ) ) {
+	WC_EBANX_Database::migrate();
 }
 
 // Seed deterministic sandbox global settings (zero real credentials).

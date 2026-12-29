@@ -6,7 +6,7 @@ WP_VERSION="${EBANX_L3_WP_VERSION:-7.2}"
 WC_VERSION="${EBANX_L3_WC_VERSION:-11.4.1}"
 STORAGE_MODE="${EBANX_L3_STORAGE_MODE:-hpos}"
 WORKDIR="${EBANX_L3_WORKDIR:-/tmp/ebanx-l3-site}"
-CACHE_DIR="${EBANX_L3_CACHE_DIR:-/tmp/ebanx-l3-cache}"
+CACHE_DIR="${EBANX_L3_CACHE_DIR:-${XDG_CACHE_HOME:-${HOME}/.cache}/ebanx-l3-cache}"
 
 DB_HOST="${EBANX_L3_DB_HOST:-127.0.0.1}"
 DB_PORT="${EBANX_L3_DB_PORT:-3306}"
@@ -25,6 +25,7 @@ STUB_STATE_DIR="${EBANX_L3_STUB_STATE_DIR:-${WORKDIR}/stub-state}"
 WP_DEBUG_FLAG="${EBANX_L3_WP_DEBUG:-true}"
 
 mkdir -p "${CACHE_DIR}"
+chmod 700 "${CACHE_DIR}"
 
 WP_ARCHIVE="${CACHE_DIR}/wordpress-${WP_VERSION}.tar.gz"
 WC_ARCHIVE="${CACHE_DIR}/woocommerce.${WC_VERSION}.zip"
@@ -61,26 +62,29 @@ cp "${REPO_ROOT}/tests/l3-integration/mu-plugins/ebanx-l3-transport-stub.php" \
    "${WORKDIR}/wp-content/mu-plugins/ebanx-l3-transport-stub.php"
 
 # Recreate clean MySQL database via PHP mysqli (works even without mysql CLI).
-php -r '
-  $mysqli = @new mysqli($argv[1], $argv[2], $argv[3], "", (int) $argv[4]);
+# Pass DB_PASS via environment rather than process argv.
+EBANX_L3_DB_PASS="${DB_PASS}" php -r '
+  $mysqli = @new mysqli($argv[1], $argv[2], (string) getenv("EBANX_L3_DB_PASS"), "", (int) $argv[3]);
   if ($mysqli->connect_errno) {
     fwrite(STDERR, "MySQL connect failed: " . $mysqli->connect_error . "\n");
     exit(1);
   }
-  if (!preg_match("/^[a-zA-Z0-9_]+$/", $argv[5])) {
+  if (!preg_match("/^[a-zA-Z0-9_]+$/", $argv[4])) {
     fwrite(STDERR, "Invalid database name\n");
     exit(1);
   }
-  $db = $argv[5];
+  $db = $argv[4];
   if (!$mysqli->query("DROP DATABASE IF EXISTS `{$db}`") || !$mysqli->query("CREATE DATABASE `{$db}` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci")) {
     fwrite(STDERR, "MySQL database setup failed: " . $mysqli->error . "\n");
     exit(1);
   }
   $mysqli->close();
-' "${DB_HOST}" "${DB_USER}" "${DB_PASS}" "${DB_PORT}" "${DB_NAME}"
+' "${DB_HOST}" "${DB_USER}" "${DB_PORT}" "${DB_NAME}"
 
-# Generate wp-config.php.
-cat > "${WORKDIR}/wp-config.php" <<EOF
+# Generate wp-config.php with owner-only permissions.
+(
+  umask 077
+  cat > "${WORKDIR}/wp-config.php" <<EOF
 <?php
 define( 'DB_NAME', '${DB_NAME}' );
 define( 'DB_USER', '${DB_USER}' );
@@ -116,6 +120,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	define( 'ABSPATH', __DIR__ . '/' );
 }
 require_once ABSPATH . 'wp-settings.php';
+error_reporting( E_ALL );
 EOF
+)
+chmod 600 "${WORKDIR}/wp-config.php"
 
 php "${REPO_ROOT}/tests/l3-integration/install-site.php" "${WORKDIR}" "${STORAGE_MODE}" "http://127.0.0.1:${WP_PORT}"

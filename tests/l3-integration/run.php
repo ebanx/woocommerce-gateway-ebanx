@@ -147,6 +147,8 @@ $_SERVER['HTTP_HOST']   = "127.0.0.1:{$wp_port}";
 $_SERVER['REQUEST_URI'] = '/';
 
 require_once $wp_path . '/wp-load.php';
+// Restore full E_ALL after wp_debug_mode() so WP_DEBUG=false cannot suppress deprecations/notices.
+error_reporting( E_ALL );
 
 class EBANX_L3_Assertion_Failed extends RuntimeException {}
 class EBANX_L3_Skipped extends RuntimeException {}
