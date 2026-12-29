@@ -110,7 +110,29 @@ class WC_EBANX_Payment_By_Link {
 			return false;
 		}
 
-		return current_user_can( 'edit_shop_order', $order_id );
+		if ( current_user_can( 'edit_shop_order', $order_id ) ) {
+			return true;
+		}
+
+		// WooCommerce < 10.7 lacks HposOrderCapabilityHelper: with HPOS sync off,
+		// map_meta_cap() checks placeholder/missing posts against generic blog caps.
+		if ( ! class_exists( '\Automattic\WooCommerce\Internal\DataStores\Orders\HposOrderCapabilityHelper' )
+			&& class_exists( '\Automattic\WooCommerce\Utilities\OrderUtil' )
+			&& method_exists( '\Automattic\WooCommerce\Utilities\OrderUtil', 'custom_orders_table_usage_is_enabled' )
+			&& \Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled() ) {
+			$post = function_exists( 'get_post' ) ? get_post( $order_id ) : null;
+			if ( ! $post || 'shop_order_placehold' === $post->post_type ) {
+				$order_type_ob = function_exists( 'get_post_type_object' ) ? get_post_type_object( 'shop_order' ) : null;
+				if ( $order_type_ob && isset( $order_type_ob->cap->edit_others_posts, $order_type_ob->cap->edit_published_posts ) ) {
+					return current_user_can( $order_type_ob->cap->edit_others_posts )
+						&& current_user_can( $order_type_ob->cap->edit_published_posts );
+				}
+				return current_user_can( 'edit_others_shop_orders' )
+					&& current_user_can( 'edit_published_shop_orders' );
+			}
+		}
+
+		return false;
 	}
 
 	/**
