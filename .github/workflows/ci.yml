@@ -53,8 +53,8 @@ jobs:
       - name: L1 — Dynamic property AST scan
         run: php tests/scripts/check-dynamic-properties.php
 
-  l1-js:
-    name: Node 22.12.0 (L1 JS Syntax Check)
+  l1-l2-js:
+    name: Node 22.12.0 (L1 JS Syntax + L2 Unit)
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
@@ -74,3 +74,6 @@ jobs:
       # in tests/package.json); ESLint modernization is deferred to the package/Cypress slice.
       - name: L1 — JavaScript syntax check (assets/js)
         run: node tests/scripts/lint-js.mjs
+
+      - name: L2 — JavaScript unit tests (node --test)
+        run: node --test tests/js/*.test.mjs
