@@ -82,11 +82,20 @@ Attach an outbound HTTP counter/guard (e.g., WordPress `pre_http_request` filter
 - **`WC_EBANX_Notice` output:**
   - Confirm legitimate admin notices with links (`<a href="...">`) and existing view templates (`templates/views/html-notice-*.php`) render properly, while `<script>`/`onerror=` payloads are stripped, `../` view traversal is blocked, and `enqueue()` without a message throws `\Exception`.
 
-## 6. Evidence / Done Gate
+## 6. WooCommerce HPOS (Custom Order Tables / Order CRUD)
+
+Verify on a real WooCommerce store with **HPOS enabled** (`woocommerce_custom_orders_table_enabled = yes`) and **compatibility sync disabled** (`woocommerce_custom_orders_table_data_sync_enabled = no`), plus a classic CPT WooCommerce store for backward compatibility:
+
+- **Compatibility declaration:** `FeaturesUtil::get_compatible_plugins_for_feature( 'custom_order_tables' )` lists `woocommerce-gateway-ebanx/woocommerce-gateway-ebanx.php` as compatible, and no fatal/warning occurs on older WooCommerce versions without `FeaturesUtil`.
+- **Order CRUD writes with 0 `wp_postmeta` writes:** Creating orders and running gateway `save_order_meta_fields()` persists `_ebanx_payment_hash` and method-specific metadata (`_boleto_url`, `_qr_code_value`, `_ebanx_payment_refunds`, etc.) in `wp_wc_orders_meta` with **0 rows written to `wp_postmeta`** when sync is disabled.
+- **Order CRUD reads & lookups:** `thankyou_page()`, `WC_EBANX_Helper::get_order_id_by_meta_key_and_value()`, `WC_EBANX_Api_Controller::find_order_by_payment_hash()`, `WC_EBANX_Payment_Adapter`, `WC_EBANX_Payment_Validator`, `WC_EBANX_My_Account::order_details()`, `WC_EBANX::ebanx_admin_order_details()`, and `WC_EBANX_Payment_By_Link::can_create_payment()` all operate cleanly on HPOS orders under `E_ALL` with zero plugin warnings/deprecations.
+- **Legacy `postmeta` fallback & isolation:** Pre-migration orders with metadata stored only in `wp_postmeta` remain readable via `WC_EBANX_Helper::get_order_meta()` and resolvable via `get_order_id_by_meta_key_and_value()`, while unrelated `wp_posts` rows (e.g., `post_type = 'post'`) never leak metadata or resolve as orders.
+
+## 7. Evidence / Done Gate
 
 Before merging and releasing, record on the PR:
 
 1. Exact tested commit SHA and runtime/dependency versions (PHP, WordPress, WooCommerce, Node).
-2. Named test cases covering Sections 2–5 with explicit `PASS`/`FAIL` counts and **zero** PHP warnings, deprecations, or fatals in logs.
+2. Named test cases covering Sections 2–6 with explicit `PASS`/`FAIL` counts and **zero** PHP warnings, deprecations, or fatals in logs.
 3. Sanitized request/response fixtures (no live/sandbox keys, card numbers, or PII).
 4. Automated test results (PHPUnit / integration / JS unit suites) and live local WP/WooCommerce verification evidence.

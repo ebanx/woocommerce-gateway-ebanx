@@ -209,7 +209,7 @@ class WC_EBANX_Payment_Validator {
 	 * @return bool
 	 */
 	private function validate_instalments() {
-		$instalments = get_post_meta( $this->order->get_id(), '_ebanx_instalments', true );
+		$instalments = WC_EBANX_Helper::get_order_meta( $this->order, '_ebanx_instalments', true );
 
 		if ( $instalments < 1 ) {
 			$this->add_error( __( 'Select at least 1 instalment', 'woocommerce-gateway-ebanx' ) );

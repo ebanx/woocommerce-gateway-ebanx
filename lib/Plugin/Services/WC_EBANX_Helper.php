@@ -105,6 +105,89 @@ abstract class WC_EBANX_Helper {
 	}
 
 	/**
+	 * Read order metadata using WooCommerce Order CRUD with legacy postmeta fallback.
+	 *
+	 * @param \WC_Order|int $order
+	 * @param string        $key
+	 * @param bool          $single
+	 * @return mixed
+	 */
+	public static function get_order_meta( $order, $key, $single = true ) {
+		if ( is_numeric( $order ) && function_exists( 'wc_get_order' ) ) {
+			$order = wc_get_order( absint( $order ) );
+		}
+
+		if ( $order instanceof \WC_Order ) {
+			$value = $order->get_meta( $key, $single );
+			if ( $single ) {
+				if ( '' !== $value && null !== $value ) {
+					return $value;
+				}
+			} elseif ( is_array( $value ) && ! empty( $value ) ) {
+				return $value;
+			}
+
+			if ( function_exists( 'get_post_meta' ) ) {
+				$post_type = function_exists( 'get_post_type' ) ? get_post_type( $order->get_id() ) : 'shop_order';
+				if ( in_array( $post_type, array( 'shop_order', 'shop_order_placehold' ), true ) ) {
+					return get_post_meta( $order->get_id(), $key, $single );
+				}
+			}
+
+			return $value;
+		}
+
+		return $single ? '' : array();
+	}
+
+	/**
+	 * Find an order ID by meta key and value (HPOS-compatible with legacy postmeta fallback).
+	 *
+	 * @param string $key
+	 * @param mixed  $value
+	 * @return int|bool
+	 */
+	public static function get_order_id_by_meta_key_and_value( $key, $value ) {
+		if ( function_exists( 'wc_get_orders' ) ) {
+			$orders = wc_get_orders(
+				array(
+					'limit'      => 1,
+					'return'     => 'ids',
+					'meta_query' => array(
+						array(
+							'key'     => $key,
+							'value'   => $value,
+							'compare' => '=',
+						),
+					),
+				)
+			);
+			if ( is_array( $orders ) && ! empty( $orders ) ) {
+				$order_id = absint( $orders[0] );
+				if ( $order_id > 0 ) {
+					$order = function_exists( 'wc_get_order' ) ? wc_get_order( $order_id ) : null;
+					if ( $order instanceof \WC_Order && (string) self::get_order_meta( $order, $key, true ) === (string) $value ) {
+						return $order_id;
+					}
+				}
+			}
+		}
+
+		$legacy_id = self::get_post_id_by_meta_key_and_value( $key, $value );
+		if ( $legacy_id ) {
+			$order_id = absint( $legacy_id );
+			if ( $order_id > 0 && function_exists( 'wc_get_order' ) ) {
+				$order = wc_get_order( $order_id );
+				if ( $order instanceof \WC_Order && (string) self::get_order_meta( $order, $key, true ) === (string) $value ) {
+					return $order_id;
+				}
+			}
+		}
+
+		return false;
+	}
+
+	/**
 	 *
 	 * @param array $array
 	 *

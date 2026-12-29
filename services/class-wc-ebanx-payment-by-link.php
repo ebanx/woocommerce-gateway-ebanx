@@ -9,6 +9,7 @@ use Ebanx\Benjamin\Models\Country;
 use Ebanx\Benjamin\Models\Person;
 use Ebanx\Benjamin\Models\Request;
 use EBANX\Plugin\Services\WC_EBANX_Constants;
+use EBANX\Plugin\Services\WC_EBANX_Helper;
 use EBANX\Plugin\Services\WC_EBANX_Payment_Validator;
 use EBANX\Plugin\Services\WC_EBANX_Api;
 use EBANX\Plugin\Services\WC_EBANX_Flash;
@@ -88,9 +89,17 @@ class WC_EBANX_Payment_By_Link {
 	 * @return bool Can we create a payment by link now?
 	 */
 	private static function can_create_payment() {
-		return current_user_can( 'edit_post', self::$post_id )
-				&& ! wp_is_post_autosave( self::$post_id )
-				&& ! wp_is_post_revision( self::$post_id );
+		if ( ! self::$order instanceof WC_Order ) {
+			return false;
+		}
+
+		$can_edit = current_user_can( 'manage_woocommerce' )
+			|| current_user_can( 'edit_shop_orders' )
+			|| current_user_can( 'edit_post', self::$post_id );
+
+		return $can_edit
+			&& ! wp_is_post_autosave( self::$post_id )
+			&& ! wp_is_post_revision( self::$post_id );
 	}
 
 	/**
@@ -128,7 +137,7 @@ class WC_EBANX_Payment_By_Link {
 				'type'                => empty( self::$order->get_payment_method() ) ? '_all' : WC_EBANX_Constants::$gateway_to_payment_type_code[ self::$order->get_payment_method() ],
 				'merchantPaymentCode' => substr( self::$order->get_id() . '_' . md5( time() ), 0, 40 ),
 				'amount'              => self::$order->get_total(),
-				'maxInstalments'      => get_post_meta( self::$order->get_id(), '_ebanx_instalments', true ),
+				'maxInstalments'      => WC_EBANX_Helper::get_order_meta( self::$order, '_ebanx_instalments', true ),
 				'manualReview'        => 'yes' === self::$configs->settings['manual_review_enabled'],
 			]
 		);
@@ -161,8 +170,9 @@ class WC_EBANX_Payment_By_Link {
 	 */
 	private static function post_request( $hash, $url ) {
 		self::$order->add_order_note( __( 'EBANX: Your order was created via EBANX.', 'woocommerce-gateway-ebanx' ) );
-		update_post_meta( self::$post_id, '_ebanx_payment_hash', $hash );
-		update_post_meta( self::$post_id, '_ebanx_checkout_url', $url );
+		self::$order->update_meta_data( '_ebanx_payment_hash', $hash );
+		self::$order->update_meta_data( '_ebanx_checkout_url', $url );
+		self::$order->save();
 	}
 
 	/**

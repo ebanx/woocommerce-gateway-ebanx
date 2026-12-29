@@ -43,6 +43,7 @@ define( 'WC_EBANX_DATABASE_DIR', __DIR__ . DIRECTORY_SEPARATOR . 'database' . DI
 require_once WC_EBANX_VENDOR_DIR . '/autoload.php';
 
 use EBANX\Plugin\Services\WC_EBANX_Constants;
+use EBANX\Plugin\Services\WC_EBANX_Helper;
 use EBANX\Plugin\Services\WC_EBANX_Notice;
 use EBANX\Plugin\Services\WC_EBANX_Query_Router;
 use EBANX\Plugin\Services\WC_EBANX_Assets;
@@ -52,6 +53,15 @@ use EBANX\Plugin\Services\WC_EBANX_My_Account;
 
 WC_EBANX_Hooks::init();
 new WC_EBANX_My_Account();
+
+add_action(
+	'before_woocommerce_init',
+	function () {
+		if ( class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
+			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', __FILE__, true );
+		}
+	}
+);
 
 if ( ! class_exists( 'WC_EBANX' ) ) {
 	/**
@@ -200,6 +210,7 @@ if ( ! class_exists( 'WC_EBANX' ) ) {
 			 * Payment by Link
 			 */
 			add_action( 'woocommerce_order_actions_end', array( $this, 'ebanx_metabox_save_post_render_button' ) );
+			add_action( 'woocommerce_process_shop_order_meta', array( $this, 'ebanx_metabox_payment_link_save' ), 20, 1 );
 			add_action( 'save_post', array( $this, 'ebanx_metabox_payment_link_save' ) );
 
 			/**
@@ -876,23 +887,32 @@ if ( ! class_exists( 'WC_EBANX' ) ) {
 		 * @return void
 		 */
 		public function ebanx_metabox_payment_link_save( $post_id ) {
+			static $processed = array();
+
 			$order = wc_get_order( $post_id );
-			if ( ! $order ) {
+			if ( ! $order instanceof WC_Order ) {
 				return;
 			}
 
-			$checkout_url = get_post_meta( $order->get_id(), '_ebanx_checkout_url', true );
+			$order_id = $order->get_id();
+			if ( isset( $processed[ $order_id ] ) ) {
+				return;
+			}
+
+			$checkout_url = WC_EBANX_Helper::get_order_meta( $order, '_ebanx_checkout_url', true );
 
 			// Check if is an EBANX request.
 			if ( WC_EBANX_Request::has( 'create_ebanx_payment_link' )
 				&& WC_EBANX_Request::read( 'create_ebanx_payment_link' ) === __( 'Create EBANX Payment Link', 'woocommerce-gateway-ebanx' )
 				&& ! $checkout_url ) {
 
+				$processed[ $order_id ] = true;
 				$this->setup_configs();
 
-				update_post_meta( $order->get_id(), '_ebanx_instalments', WC_EBANX_Request::read( 'ebanx_instalments', 1 ) );
+				$order->update_meta_data( '_ebanx_instalments', WC_EBANX_Request::read( 'ebanx_instalments', 1 ) );
+				$order->save();
 
-				WC_EBANX_Payment_By_Link::create( $post_id );
+				WC_EBANX_Payment_By_Link::create( $order_id );
 			}
 			return;
 		}
@@ -906,7 +926,10 @@ if ( ! class_exists( 'WC_EBANX' ) ) {
 		public function ebanx_metabox_save_post_render_button( $post_id ) {
 			$ebanx_currencies = array( 'BRL', 'USD', 'EUR', 'PEN', 'CLP', 'MXN', 'COP' );
 			$order            = wc_get_order( $post_id );
-			$checkout_url     = get_post_meta( $order->get_id(), '_ebanx_checkout_url', true );
+			if ( ! $order instanceof WC_Order ) {
+				return;
+			}
+			$checkout_url     = WC_EBANX_Helper::get_order_meta( $order, '_ebanx_checkout_url', true );
 
 			if ( ! $checkout_url
 				&& in_array( $order->get_status(), array( 'auto-draft', 'pending' ) )
@@ -927,7 +950,7 @@ if ( ! class_exists( 'WC_EBANX' ) ) {
 		 * @return void
 		 */
 		public function ebanx_admin_order_details( $order ) {
-			$payment_hash = get_post_meta( $order->get_id(), '_ebanx_payment_hash', true );
+			$payment_hash = WC_EBANX_Helper::get_order_meta( $order, '_ebanx_payment_hash', true );
 			if ( $payment_hash ) {
 
 				wc_get_template(
@@ -935,7 +958,7 @@ if ( ! class_exists( 'WC_EBANX' ) ) {
 					array(
 						'order'                => $order,
 						'payment_hash'         => $payment_hash,
-						'payment_checkout_url' => get_post_meta( $order->get_id(), '_ebanx_checkout_url', true ),
+						'payment_checkout_url' => WC_EBANX_Helper::get_order_meta( $order, '_ebanx_checkout_url', true ),
 						'is_sandbox_mode'      => $this->is_sandbox_mode,
 						'dashboard_link'       => 'https://dashboard.ebanx.com/' . ( $this->is_sandbox_mode ? 'test/' : '' ) . "payments/?hash=$payment_hash",
 					),

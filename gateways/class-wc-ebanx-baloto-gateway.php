@@ -84,7 +84,8 @@ class WC_EBANX_Baloto_Gateway extends WC_EBANX_New_Gateway {
 	protected function save_order_meta_fields( $order, $request ) {
 		parent::save_order_meta_fields( $order, $request );
 
-		update_post_meta( $order->get_id(), '_baloto_url', $request->payment->baloto_url );
+		$order->update_meta_data( '_baloto_url', $request->payment->baloto_url );
+		$order->save();
 	}
 
 	/**
@@ -94,12 +95,12 @@ class WC_EBANX_Baloto_Gateway extends WC_EBANX_New_Gateway {
 	 * @return void
 	 */
 	public static function thankyou_page( $order ) {
-		$baloto_url     = get_post_meta( $order->get_id(), '_baloto_url', true );
+		$baloto_url     = \EBANX\Plugin\Services\WC_EBANX_Helper::get_order_meta( $order, '_baloto_url', true );
 		$baloto_basic   = $baloto_url . '&format=basic';
 		$baloto_pdf     = $baloto_url . '&format=pdf';
 		$baloto_print   = $baloto_url . '&format=print';
-		$customer_email = get_post_meta( $order->get_id(), '_ebanx_payment_customer_email', true );
-		$baloto_hash    = get_post_meta( $order->get_id(), '_ebanx_payment_hash', true );
+		$customer_email = \EBANX\Plugin\Services\WC_EBANX_Helper::get_order_meta( $order, '_ebanx_payment_customer_email', true );
+		$baloto_hash    = \EBANX\Plugin\Services\WC_EBANX_Helper::get_order_meta( $order, '_ebanx_payment_hash', true );
 
 		$data = array(
 			'data'         => array(

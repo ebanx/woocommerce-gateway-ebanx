@@ -393,14 +393,14 @@ class WC_EBANX_Payment_Adapter {
 	 * @throws Exception Throws parameter missing exception.
 	 */
 	private static function transform_address_from_post_data( $order ) {
-		$order_meta_data = self::get_order_meta_data( $order );
-		$order_address = [
-			'postcode'  => $order_meta_data['_billing_postcode'],
-			'address_1' => $order_meta_data['_billing_address_1'],
-			'number'    => ! empty( $order_meta_data['_billing_number'] ) ? $order_meta_data['_billing_number'] : '',
-			'address_2' => ! empty( $order_meta_data['_billing_address_2'] ) ? $order_meta_data['_billing_address_2'] : '',
-			'state'     => $order_meta_data['_billing_state'],
-			'city'      => ! empty( $order_meta_data['_billing_city'] ) ? $order_meta_data['_billing_city'] : '',
+		$billing_number = WC_EBANX_Helper::get_order_meta( $order, '_billing_number', true );
+		$order_address  = [
+			'postcode'  => $order->get_billing_postcode(),
+			'address_1' => $order->get_billing_address_1(),
+			'number'    => ! empty( $billing_number ) ? $billing_number : '',
+			'address_2' => $order->get_billing_address_2(),
+			'state'     => $order->get_billing_state(),
+			'city'      => $order->get_billing_city(),
 		];
 		if (
 			empty( $order_address['postcode'] )
@@ -453,20 +453,6 @@ class WC_EBANX_Payment_Adapter {
 
 	/**
 	 *
-	 * @param WC_Order $order
-	 *
-	 * @return array
-	 */
-	private static function get_order_meta_data( $order ) {
-		$data        = get_post_meta( $order->get_data()['id'] );
-		$data_values = array();
-		foreach ( $data as $key => $value ) {
-			$data_values[ $key ] = reset( $value );
-		}
-		return $data_values;
-	}
-	/**
-	 *
 	 * @param WC_Order                $order
 	 * @param WC_EBANX_Global_Gateway $configs
 	 * @param string                  $user_cc_token
@@ -500,7 +486,7 @@ class WC_EBANX_Payment_Adapter {
 		if ( count( $fields_options ) === 1 && 'cnpj' === $fields_options[0] ) {
 			return Person::TYPE_BUSINESS;
 		}
-		$brazil_person_type = get_post_meta( $order->get_id(), '_billing_persontype', true );
+		$brazil_person_type = WC_EBANX_Helper::get_order_meta( $order, '_billing_persontype', true );
 		if ( empty( $brazil_person_type ) ) {
 			return Person::TYPE_PERSONAL;
 		}
@@ -535,7 +521,7 @@ class WC_EBANX_Payment_Adapter {
 	 */
 	private static function get_document_from_order( $order ) {
 		$country = trim( $order->get_billing_country() );
-		$user_id = get_post_meta( $order->get_id(), '_customer_user', true );
+		$user_id = $order->get_customer_id();
 
 		switch ( $country ) {
 			case 'AR':

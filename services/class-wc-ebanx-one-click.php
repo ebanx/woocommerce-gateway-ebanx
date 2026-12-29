@@ -148,9 +148,8 @@ class WC_EBANX_One_Click {
 			if ( class_exists( 'WC_Subscription' ) && strpos( get_class( $product_to_add ), 'Subscription' ) !== false ) {
 				$subscription        = new WC_Subscription( $order_params );
 				$subscription->order = wc_create_order( $order_params );
+				$subscription->set_customer_id( $this->user_id );
 				$subscription->save();
-
-				update_post_meta( $subscription->id, '_customer_user', $this->user_id );
 
 				$order = $subscription->order;
 			} else {
@@ -175,35 +174,14 @@ class WC_EBANX_One_Click {
 
 			$order->set_payment_method( $this->gateway );
 
-			$meta = array(
-				'_billing_email'      => $user['email'],
-				'_billing_country'    => $user['country'],
-				'_billing_first_name' => $user['first_name'],
-				'_billing_last_name'  => $user['last_name'],
-				'_billing_company'    => $user['company'],
-				'_billing_address_1'  => $user['address_1'],
-				'_billing_address_2'  => $user['address_2'],
-				'_billing_city'       => $user['city'],
-				'_billing_state'      => $user['state'],
-				'_billing_phone'      => $user['phone'],
-				'_order_shipping'     => WC()->cart->shipping_total,
-				'_cart_discount'      => WC()->cart->get_cart_discount_total(),
-				'_cart_discount_tax'  => WC()->cart->get_cart_discount_tax_total(),
-				'_order_tax'          => WC()->cart->tax_total,
-				'_order_shipping_tax' => WC()->cart->shipping_tax_total,
-				'_order_total'        => WC()->cart->total,
-			);
-
-			$order->billing_country    = $user['country'];
-			$order->billing_first_name = $user['first_name'];
-			$order->billing_last_name  = $user['last_name'];
-			$order->billing_email      = $user['email'];
-			$order->billing_phone      = $user['phone'];
+			$order->set_address( $user, 'billing' );
+			$order->set_shipping_total( WC()->cart->shipping_total );
+			$order->set_discount_total( WC()->cart->get_cart_discount_total() );
+			$order->set_discount_tax( WC()->cart->get_cart_discount_tax_total() );
+			$order->set_cart_tax( WC()->cart->tax_total );
+			$order->set_shipping_tax( WC()->cart->shipping_tax_total );
+			$order->set_total( WC()->cart->total );
 			$order->save();
-
-			foreach ( $meta as $meta_key => $meta_value ) {
-				update_post_meta( $order->get_id(), $meta_key, $meta_value );
-			}
 
 			$order->calculate_totals();
 
