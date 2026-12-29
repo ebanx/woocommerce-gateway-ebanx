@@ -98,7 +98,7 @@ Verify on a real WooCommerce store with **HPOS enabled** (`woocommerce_custom_or
   - Confirm raw SQL strings, unknown table aliases, and disallowed column names are rejected without executing SQL.
   - Confirm SQL-injection-like `integration_key` values (e.g. `' OR '1'='1`) are safely bound as literals and cannot read or delete other rows.
 - **`WC_EBANX_Helper::get_post_id_by_meta_key_and_value()`:**
-  - Confirm parameterized `$wpdb->prepare()` lookup returns the exact matching `post_id` and safely treats SQL metacharacters as literals.
+  - Confirm native WordPress `get_posts()` `meta_query` lookup returns the exact matching `post_id` (including trashed orders), restricts order-specific fallback in `get_order_id_by_meta_key_and_value()` to `shop_order`/`shop_order_placehold` so newer unrelated posts cannot shadow orders, and safely treats SQL metacharacters as literals.
 
 ## 8. Evidence / Done Gate
 

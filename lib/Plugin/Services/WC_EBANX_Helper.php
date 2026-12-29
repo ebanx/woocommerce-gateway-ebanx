@@ -87,18 +87,21 @@ abstract class WC_EBANX_Helper {
 	/**
 	 * Get post id from meta key and value
 	 *
-	 * @param string $key
-	 * @param mixed  $value
+	 * @param string     $key
+	 * @param mixed      $value
+	 * @param array|null $post_types Optional list of post types to restrict lookup.
 	 * @return int|bool
 	 */
-	public static function get_post_id_by_meta_key_and_value( $key, $value ) {
+	public static function get_post_id_by_meta_key_and_value( $key, $value, $post_types = null ) {
 		if ( ! function_exists( 'get_posts' ) ) {
 			return false;
 		}
 
-		$post_types = function_exists( 'get_post_types' )
-			? array_values( get_post_types( array(), 'names' ) )
-			: array( 'shop_order', 'shop_order_placehold' );
+		if ( ! is_array( $post_types ) || empty( $post_types ) ) {
+			$post_types = function_exists( 'get_post_types' )
+				? array_values( get_post_types( array(), 'names' ) )
+				: array( 'shop_order', 'shop_order_placehold' );
+		}
 
 		$post_statuses = function_exists( 'get_post_stati' )
 			? array_values( array_unique( array_merge( array_keys( get_post_stati() ), array( 'trash' ) ) ) )
@@ -200,7 +203,11 @@ abstract class WC_EBANX_Helper {
 			}
 		}
 
-		$legacy_id = self::get_post_id_by_meta_key_and_value( $key, $value );
+		$legacy_id = self::get_post_id_by_meta_key_and_value(
+			$key,
+			$value,
+			array( 'shop_order', 'shop_order_placehold' )
+		);
 		if ( $legacy_id ) {
 			$order_id = absint( $legacy_id );
 			if ( $order_id > 0 && function_exists( 'wc_get_order' ) ) {
