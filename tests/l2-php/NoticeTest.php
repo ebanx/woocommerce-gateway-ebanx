@@ -51,15 +51,41 @@ class NoticeTest extends EBANX_L2_TestCase {
 		);
 	}
 
-	public function testDisplayWithViewBlocksPathTraversalAndEnqueueRegistersHook() {
-		$notice = ( new WC_EBANX_Notice() )->with_view( '../../woocommerce-gateway-ebanx' );
+	public function testDisplayWithViewRendersBenignTemplateAndBlocksRealTraversalCanary() {
+		// Positive control: existing benign template inside views/ renders cleanly.
+		$benign = ( new WC_EBANX_Notice() )->with_view( 'benign' );
 		ob_start();
-		$notice->display();
-		$output = ob_get_clean();
-		$this->assertSame( '', $output, 'Traversal view payload must not include arbitrary files' );
+		$benign->display();
+		$benign_output = ob_get_clean();
+		$this->assertSame( '<div class="benign-view">OK</div>', $benign_output );
 
-		$enqueued = new WC_EBANX_Notice( 'Queued message', 'info' );
-		$enqueued->enqueue();
+		// Negative control: without sanitize_file_name(), views/html-notice-dir/../../canary.php
+		// resolves to an existing PHP file outside views/ and outputs TRAVERSAL_CANARY_EXECUTED.
+		$traversal = ( new WC_EBANX_Notice() )->with_view( 'dir/../../canary' );
+		ob_start();
+		$traversal->display();
+		$traversal_output = ob_get_clean();
+		$this->assertSame( '', $traversal_output, 'Traversal payload must not execute canary outside views/' );
+		$this->assertStringNotContains( 'TRAVERSAL_CANARY_EXECUTED', $traversal_output );
+	}
+
+	public function testEnqueueRegistersAndExecutesSafeAdminNoticesCallbacks() {
+		$enqueued_msg = new WC_EBANX_Notice( 'Queued<script>xss()</script>', 'info', false );
+		$enqueued_msg->enqueue();
 		$this->assertSame( 1, count( EBANX_L2_WP_State::$actions['admin_notices'] ) );
+
+		ob_start();
+		call_user_func( EBANX_L2_WP_State::$actions['admin_notices'][0] );
+		$msg_output = ob_get_clean();
+		$this->assertSame( '<div class="notice notice-info"><p>Queued</p></div>', $msg_output );
+
+		$enqueued_view = ( new WC_EBANX_Notice() )->with_view( 'benign' );
+		$enqueued_view->enqueue();
+		$this->assertSame( 2, count( EBANX_L2_WP_State::$actions['admin_notices'] ) );
+
+		ob_start();
+		call_user_func( EBANX_L2_WP_State::$actions['admin_notices'][1] );
+		$view_output = ob_get_clean();
+		$this->assertSame( '<div class="benign-view">OK</div>', $view_output );
 	}
 }

@@ -6,7 +6,7 @@
 
 define( 'ABSPATH', __DIR__ . '/stubs/' );
 define( 'IS_TEST', true );
-define( 'WC_EBANX_TEMPLATES_DIR', realpath( __DIR__ . '/../..' ) . '/templates/' );
+define( 'WC_EBANX_TEMPLATES_DIR', __DIR__ . '/stubs/templates/' );
 
 if ( ! defined( 'DB_HOST' ) ) {
 	define( 'DB_HOST', '127.0.0.1' );
@@ -249,10 +249,16 @@ if ( ! function_exists( 'sanitize_text_field' ) ) {
 
 class EBANX_L2_Assertion_Failed extends RuntimeException {}
 
+class EBANX_L2_Skipped extends RuntimeException {}
+
 abstract class EBANX_L2_TestCase {
 	public $assertions = 0;
 
 	public function setUp() {}
+
+	protected function markTestSkipped( $reason ) {
+		throw new EBANX_L2_Skipped( (string) $reason );
+	}
 
 	protected function assertSame( $expected, $actual, $message = '' ) {
 		$this->assertions++;
