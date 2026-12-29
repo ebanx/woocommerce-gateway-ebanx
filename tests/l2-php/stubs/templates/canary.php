@@ -1,0 +1,1 @@
+<?php echo 'TRAVERSAL_CANARY_EXECUTED';

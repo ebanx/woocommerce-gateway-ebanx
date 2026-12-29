@@ -14,8 +14,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  l1-php:
-    name: PHP ${{ matrix.php }} (L1 Static)
+  l1-l2-php:
+    name: PHP ${{ matrix.php }} (L1 Static + L2 Unit)
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -52,6 +52,9 @@ jobs:
 
       - name: L1 — Dynamic property AST scan
         run: php tests/scripts/check-dynamic-properties.php
+
+      - name: L2 — PHP unit tests (E_ALL, zero plugin warnings)
+        run: php tests/scripts/run-php-unit.php
 
   l1-l2-js:
     name: Node 22.12.0 (L1 JS Syntax + L2 Unit)
