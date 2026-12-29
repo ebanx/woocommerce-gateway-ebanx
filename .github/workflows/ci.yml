@@ -159,4 +159,15 @@ jobs:
         run: bash tests/l3-integration/provision.sh
 
       - name: L3 — Run live WP/WC integration & HTTP suite (E_ALL, fail-closed egress)
+        env:
+          # Process-level fail-closed egress guard: route any unintercepted libcurl/HTTP
+          # traffic to a closed loopback proxy port while exempting 127.0.0.1/localhost.
+          http_proxy: http://127.0.0.1:9
+          https_proxy: http://127.0.0.1:9
+          HTTP_PROXY: http://127.0.0.1:9
+          HTTPS_PROXY: http://127.0.0.1:9
+          all_proxy: http://127.0.0.1:9
+          ALL_PROXY: http://127.0.0.1:9
+          no_proxy: 127.0.0.1,localhost
+          NO_PROXY: 127.0.0.1,localhost
         run: php tests/l3-integration/run.php
