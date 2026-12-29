@@ -1,0 +1,347 @@
+<?php
+/**
+ * L3 Suite 04: All 26 concrete registered gateways (5 cards, 7 cash vouchers,
+ * 9 instant/redirect/bank-transfer, 5 wallets) + Subscription Renewals.
+ *
+ * Every payment flows through the unmodified plugin and unmodified ebanx/benjamin
+ * SDK over real ext-curl to the deterministic 127.0.0.1 loopback stub.
+ */
+
+class GatewaysCheckoutAndRenewalsTest extends EBANX_L3_Test_Case {
+	protected function setUp() {
+		$this->resetStubLog();
+		$this->clearStubScenario();
+		$_POST    = array();
+		$_REQUEST = array();
+
+		// Ensure WC session & cart exist in CLI so gateway process_payment() can empty cart cleanly.
+		if ( function_exists( 'WC' ) ) {
+			if ( null === WC()->session && class_exists( 'WC_Session_Handler' ) ) {
+				WC()->session = new WC_Session_Handler();
+				if ( method_exists( WC()->session, 'init' ) ) {
+					WC()->session->init();
+				}
+			}
+			if ( null === WC()->cart && class_exists( 'WC_Cart' ) ) {
+				WC()->cart = new WC_Cart();
+			}
+			if ( null === WC()->customer && class_exists( 'WC_Customer' ) ) {
+				WC()->customer = new WC_Customer( 0, true );
+			}
+		}
+		if ( function_exists( 'wc_clear_notices' ) ) {
+			wc_clear_notices();
+		}
+	}
+
+	protected function tearDown() {
+		$this->clearStubScenario();
+		update_option( 'woocommerce_currency', 'BRL' );
+		$_POST    = array();
+		$_REQUEST = array();
+		wp_set_current_user( 0 );
+		if ( function_exists( 'wc_clear_notices' ) ) {
+			wc_clear_notices();
+		}
+	}
+
+	private function createCountryOrder( $country, $currency, $payment_method, $customer_id = 0 ) {
+		$order = wc_create_order();
+		if ( $customer_id > 0 ) {
+			$order->set_customer_id( $customer_id );
+		}
+		$order->set_currency( $currency );
+		$order->set_payment_method( $payment_method );
+		$order->set_total( '120.00' );
+		$order->set_billing_first_name( 'L3' );
+		$order->set_billing_last_name( 'Tester' );
+		$order->set_billing_email( 'l3.buyer@ebanx-test.local' );
+		$order->set_billing_country( $country );
+		$order->set_billing_address_1( 'Av Sete de Setembro, 1000' );
+		$order->set_billing_city( 'Curitiba' );
+		$order->set_billing_state( 'PR' );
+		$order->set_billing_postcode( '80010-010' );
+		$order->set_billing_phone( '41999997777' );
+		$order->save();
+		return $order;
+	}
+
+	private function seedCommonPost( $country, array $extra = array() ) {
+		$base = array(
+			'billing_first_name'              => 'L3',
+			'billing_last_name'               => 'Tester',
+			'billing_email'                   => 'l3.buyer@ebanx-test.local',
+			'billing_country'                 => $country,
+			'billing_address_1'               => 'Av Sete de Setembro, 1000',
+			'billing_city'                    => 'Curitiba',
+			'billing_state'                   => 'PR',
+			'billing_postcode'                => '80010-010',
+			'billing_phone'                   => '41999997777',
+			'ebanx_billing_brazil_person_type' => 'personal',
+			'ebanx_billing_brazil_document'   => '12345678909',
+			'ebanx_billing_colombia_document' => '1234567890',
+			'ebanx_billing_colombia_document_type' => 'CC',
+			'ebanx_billing_argentina_document' => '20123456789',
+			'ebanx_billing_argentina_document_type' => 'ARG_CUIT',
+			'ebanx_billing_chile_document'    => '12345678-9',
+			'ebanx_billing_peru_document'     => '12345678',
+			'ebanx_billing_peru_document_type' => 'DNI',
+			'ebanx_billing_ecuador_document'  => '1234567890',
+			'ebanx_billing_bolivia_document'  => '12345678',
+		);
+		$_POST    = array_merge( $base, $extra );
+		$_REQUEST = $_POST;
+	}
+
+	public function testCreditAndDebitCardGatewaysCheckoutAndDeclineHandling() {
+		$customer = get_user_by( 'login', 'customer' );
+		wp_set_current_user( $customer->ID );
+
+		$card_gateways = array(
+			array( 'class' => 'WC_EBANX_Credit_Card_BR_Gateway', 'country' => 'BR', 'currency' => 'BRL' ),
+			array( 'class' => 'WC_EBANX_Credit_Card_MX_Gateway', 'country' => 'MX', 'currency' => 'MXN' ),
+			array( 'class' => 'WC_EBANX_Credit_Card_CO_Gateway', 'country' => 'CO', 'currency' => 'COP' ),
+			array( 'class' => 'WC_EBANX_Credit_Card_AR_Gateway', 'country' => 'AR', 'currency' => 'ARS' ),
+			array( 'class' => 'WC_EBANX_Debit_Card_Gateway', 'country' => 'MX', 'currency' => 'MXN' ),
+		);
+
+		foreach ( $card_gateways as $spec ) {
+			$this->resetStubLog();
+			update_option( 'woocommerce_currency', $spec['currency'] );
+			$gateway = new $spec['class']();
+			$order   = $this->createCountryOrder( $spec['country'], $spec['currency'], $gateway->id, $customer->ID );
+
+			$this->seedCommonPost(
+				$spec['country'],
+				array(
+					'ebanx_token'                   => 'tok_l3_mc2_223357_' . strtolower( $spec['country'] ),
+					'ebanx_debit_token'             => 'tok_l3_debit_' . strtolower( $spec['country'] ),
+					'ebanx_masked_card_number'      => '223357xxxxxx1234',
+					'ebanx_brand'                => 'mastercard',
+					'ebanx_billing_cvv'          => '123',
+					'ebanx_billing_instalments'  => '1',
+					'ebanx_device_fingerprint'   => 'l3_device_fp_001',
+					'ebanx_billing_cardholder_name' => 'L3 TESTER',
+					'ebanx_billing_card_number'  => '223357xxxxxx1234',
+				)
+			);
+
+			$result = $gateway->process_payment( $order->get_id() );
+			$this->assertSame( 'success', isset( $result['result'] ) ? $result['result'] : null, "{$spec['class']} checkout must succeed" );
+
+			$requests = $this->getStubRequests();
+			$direct   = array_values(
+				array_filter(
+					$requests,
+					function ( $r ) {
+						return '/ws/direct' === $r['path'];
+					}
+				)
+			);
+			$this->assertCount( 1, $direct, "{$spec['class']} must POST once to /ws/direct" );
+
+			$saved_hash = \EBANX\Plugin\Services\WC_EBANX_Helper::get_order_meta( $order->get_id(), '_ebanx_payment_hash', true );
+			$this->assertContains( 'l3_', (string) $saved_hash, "{$spec['class']} must persist _ebanx_payment_hash" );
+
+			$order->delete( true );
+		}
+
+		// Negative path: declined credit card response leaves order unpaid.
+		update_option( 'woocommerce_currency', 'BRL' );
+		$this->resetStubLog();
+		$this->setStubScenario(
+			array(
+				'/ws/direct' => array(
+					'status'         => 'ERROR',
+					'status_code'    => 'BP-DR-51',
+					'status_message' => 'Card declined by issuer',
+				),
+			)
+		);
+		$br_gw = new WC_EBANX_Credit_Card_BR_Gateway();
+		$declined_order = $this->createCountryOrder( 'BR', 'BRL', $br_gw->id, $customer->ID );
+		$this->seedCommonPost(
+			'BR',
+			array(
+				'ebanx_token'              => 'tok_l3_declined',
+				'ebanx_masked_card_number' => '223357xxxxxx9999',
+				'ebanx_brand'              => 'mastercard',
+				'ebanx_billing_cvv'        => '123',
+				'ebanx_device_fingerprint' => 'l3_device_fp_001',
+			)
+		);
+		$declined_res = $br_gw->process_payment( $declined_order->get_id() );
+		$this->assertTrue( ! isset( $declined_res['result'] ) || 'success' !== $declined_res['result'], 'Declined card must not return success' );
+		$reloaded = wc_get_order( $declined_order->get_id() );
+		$this->assertFalse( $reloaded->is_paid(), 'Declined card order must not be marked paid' );
+		$declined_order->delete( true );
+	}
+
+	public function testAllSevenCashVoucherGatewaysCheckout() {
+		$vouchers = array(
+			array( 'class' => 'WC_EBANX_Banking_Ticket_Gateway', 'country' => 'BR', 'currency' => 'BRL' ),
+			array( 'class' => 'WC_EBANX_Oxxo_Gateway', 'country' => 'MX', 'currency' => 'MXN' ),
+			array( 'class' => 'WC_EBANX_Spei_Gateway', 'country' => 'MX', 'currency' => 'MXN' ),
+			array( 'class' => 'WC_EBANX_Baloto_Gateway', 'country' => 'CO', 'currency' => 'COP' ),
+			array( 'class' => 'WC_EBANX_Pagoefectivo_Gateway', 'country' => 'PE', 'currency' => 'PEN' ),
+			array( 'class' => 'WC_EBANX_Pagosnet_Gateway', 'country' => 'BO', 'currency' => 'BOB' ),
+			array( 'class' => 'WC_EBANX_Efectivo_Gateway', 'country' => 'AR', 'currency' => 'ARS', 'extra' => array( 'efectivo' => 'rapipago' ) ),
+		);
+
+		foreach ( $vouchers as $spec ) {
+			$this->resetStubLog();
+			$gateway = new $spec['class']();
+			$order   = $this->createCountryOrder( $spec['country'], $spec['currency'], $gateway->id );
+			$this->seedCommonPost( $spec['country'], isset( $spec['extra'] ) ? $spec['extra'] : array() );
+
+			$result = $gateway->process_payment( $order->get_id() );
+			$this->assertSame( 'success', isset( $result['result'] ) ? $result['result'] : null, "{$spec['class']} checkout must succeed" );
+
+			$direct = array_values(
+				array_filter(
+					$this->getStubRequests(),
+					function ( $r ) {
+						return '/ws/direct' === $r['path'];
+					}
+				)
+			);
+			$this->assertCount( 1, $direct, "{$spec['class']} must POST once to /ws/direct" );
+
+			$reloaded = wc_get_order( $order->get_id() );
+			$this->assertSame( 'on-hold', $reloaded->get_status(), "{$spec['class']} voucher order must move to on-hold" );
+			$this->assertContains( 'l3_', (string) \EBANX\Plugin\Services\WC_EBANX_Helper::get_order_meta( $order->get_id(), '_ebanx_payment_hash', true ) );
+
+			$order->delete( true );
+		}
+	}
+
+	public function testAllNineInstantRedirectAndBankTransferGatewaysCheckout() {
+		$gateways = array(
+			array( 'class' => 'WC_EBANX_Pix_Gateway', 'country' => 'BR', 'currency' => 'BRL' ),
+			array( 'class' => 'WC_EBANX_Tef_Gateway', 'country' => 'BR', 'currency' => 'BRL', 'extra' => array( 'tef' => 'itau' ) ),
+			array( 'class' => 'WC_EBANX_Bank_Transfer_Gateway', 'country' => 'BR', 'currency' => 'BRL' ),
+			array( 'class' => 'WC_EBANX_Eft_Gateway', 'country' => 'CO', 'currency' => 'COP', 'extra' => array( 'eft' => 'bancolombia' ) ),
+			array( 'class' => 'WC_EBANX_Safetypay_Gateway', 'country' => 'PE', 'currency' => 'PEN', 'extra' => array( 'safetypay' => 'cash' ) ),
+			array( 'class' => 'WC_EBANX_Sencillito_Gateway', 'country' => 'CL', 'currency' => 'CLP' ),
+			array( 'class' => 'WC_EBANX_Servipag_Gateway', 'country' => 'CL', 'currency' => 'CLP' ),
+			array( 'class' => 'WC_EBANX_Webpay_Gateway', 'country' => 'CL', 'currency' => 'CLP' ),
+			array( 'class' => 'WC_EBANX_Multicaja_Gateway', 'country' => 'CL', 'currency' => 'CLP' ),
+		);
+
+		foreach ( $gateways as $spec ) {
+			$this->resetStubLog();
+			$gateway = new $spec['class']();
+			$order   = $this->createCountryOrder( $spec['country'], $spec['currency'], $gateway->id );
+			$this->seedCommonPost( $spec['country'], isset( $spec['extra'] ) ? $spec['extra'] : array() );
+
+			$result = $gateway->process_payment( $order->get_id() );
+			$this->assertSame( 'success', isset( $result['result'] ) ? $result['result'] : null, "{$spec['class']} checkout must succeed" );
+
+			$direct = array_values(
+				array_filter(
+					$this->getStubRequests(),
+					function ( $r ) {
+						return '/ws/direct' === $r['path'];
+					}
+				)
+			);
+			$this->assertCount( 1, $direct, "{$spec['class']} must POST once to /ws/direct" );
+			$this->assertContains( 'l3_', (string) \EBANX\Plugin\Services\WC_EBANX_Helper::get_order_meta( $order->get_id(), '_ebanx_payment_hash', true ) );
+
+			$order->delete( true );
+		}
+	}
+
+	public function testAllFiveWalletGatewaysCheckout() {
+		$wallets = array(
+			array( 'class' => 'WC_EBANX_Wallet_MACHPay_Gateway', 'country' => 'CL', 'currency' => 'CLP' ),
+			array( 'class' => 'WC_EBANX_Wallet_MercadoPago_Gateway', 'country' => 'BR', 'currency' => 'BRL' ),
+			array( 'class' => 'WC_EBANX_Wallet_Nequi_Gateway', 'country' => 'CO', 'currency' => 'COP' ),
+			array( 'class' => 'WC_EBANX_Wallet_Paypal_Gateway', 'country' => 'BR', 'currency' => 'BRL' ),
+			array( 'class' => 'WC_EBANX_Wallet_Picpay_Gateway', 'country' => 'BR', 'currency' => 'BRL' ),
+		);
+
+		foreach ( $wallets as $spec ) {
+			$this->resetStubLog();
+			$gateway = new $spec['class']();
+			$order   = $this->createCountryOrder( $spec['country'], $spec['currency'], $gateway->id );
+			$this->seedCommonPost( $spec['country'] );
+
+			$result = $gateway->process_payment( $order->get_id() );
+			$this->assertSame( 'success', isset( $result['result'] ) ? $result['result'] : null, "{$spec['class']} checkout must succeed" );
+
+			$direct = array_values(
+				array_filter(
+					$this->getStubRequests(),
+					function ( $r ) {
+						return '/ws/direct' === $r['path'];
+					}
+				)
+			);
+			$this->assertCount( 1, $direct, "{$spec['class']} must POST once to /ws/direct" );
+			$this->assertContains( 'l3_', (string) \EBANX\Plugin\Services\WC_EBANX_Helper::get_order_meta( $order->get_id(), '_ebanx_payment_hash', true ) );
+
+			$order->delete( true );
+		}
+	}
+
+	public function testScheduledSubscriptionRenewalSuccessAndFailure() {
+		// Minimal WooCommerce Subscriptions shim when WCS plugin is not installed.
+		if ( ! function_exists( 'wcs_get_subscription' ) ) {
+			eval( 'function wcs_get_subscription( $id ) { return wc_get_order( $id ); }' );
+		}
+		if ( ! class_exists( 'WC_Subscriptions_Manager' ) ) {
+			eval(
+				'class WC_Subscriptions_Manager {
+					public static $activated = array();
+					public static $expired = array();
+					public static function activate_subscriptions_for_order( $order ) { self::$activated[] = $order->get_id(); }
+					public static function expire_subscriptions_for_order( $order ) { self::$expired[] = $order->get_id(); }
+				}'
+			);
+		}
+
+		$customer = get_user_by( 'login', 'customer' );
+		$card_obj = (object) array(
+			'token'         => 'tok_l3_saved_sub_card',
+			'brand'         => 'mastercard',
+			'masked_number' => '223357xxxxxx4321',
+		);
+		update_user_meta( $customer->ID, '_ebanx_credit_card_token', array( $card_obj ) );
+		update_user_meta( $customer->ID, '_ebanx_billing_brazil_document', '12345678909' );
+
+		$gateway = new WC_EBANX_Credit_Card_BR_Gateway();
+
+		// 1. Successful CO renewal activates subscription and marks order paid.
+		$GLOBALS['counter']                  = 0;
+		WC_Subscriptions_Manager::$activated = array();
+		$order                               = $this->createCountryOrder( 'BR', 'BRL', $gateway->id, $customer->ID );
+		$this->seedCommonPost( 'BR' );
+
+		$ok = $gateway->scheduled_subscription_payment( $order->get_id() );
+		$this->assertTrue( $ok, 'Successful CO subscription renewal must return true' );
+		$this->assertContains( $order->get_id(), WC_Subscriptions_Manager::$activated );
+		$reloaded = wc_get_order( $order->get_id() );
+		$this->assertTrue( $reloaded->is_paid(), 'Renewed subscription order must be marked paid' );
+		$order->delete( true );
+
+		// 2. Gateway error marks renewal order failed.
+		$this->resetStubLog();
+		$this->setStubScenario(
+			array(
+				'/ws/direct' => array(
+					'status'         => 'ERROR',
+					'status_code'    => 'BP-DR-51',
+					'status_message' => 'Renewal declined',
+				),
+			)
+		);
+		$GLOBALS['counter'] = 0;
+		$fail_order         = $this->createCountryOrder( 'BR', 'BRL', $gateway->id, $customer->ID );
+		$fail_res           = $gateway->scheduled_subscription_payment( $fail_order->get_id() );
+		$this->assertFalse( $fail_res, 'Errored subscription renewal must return false' );
+		$reloaded_fail = wc_get_order( $fail_order->get_id() );
+		$this->assertSame( 'failed', $reloaded_fail->get_status(), 'Errored subscription renewal must mark order failed' );
+		$fail_order->delete( true );
+	}
+}
