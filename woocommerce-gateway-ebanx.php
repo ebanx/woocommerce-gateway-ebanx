@@ -210,7 +210,7 @@ if ( ! class_exists( 'WC_EBANX' ) ) {
 			 * Payment by Link
 			 */
 			add_action( 'woocommerce_order_actions_end', array( $this, 'ebanx_metabox_save_post_render_button' ) );
-			add_action( 'woocommerce_process_shop_order_meta', array( $this, 'ebanx_metabox_payment_link_save' ), 20, 1 );
+			add_action( 'woocommerce_process_shop_order_meta', array( $this, 'ebanx_metabox_payment_link_save' ), 60, 1 );
 			add_action( 'save_post', array( $this, 'ebanx_metabox_payment_link_save' ) );
 
 			/**
