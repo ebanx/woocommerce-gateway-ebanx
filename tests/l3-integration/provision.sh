@@ -24,8 +24,11 @@ STUB_PORT="${EBANX_L3_STUB_PORT:-18081}"
 STUB_STATE_DIR="${EBANX_L3_STUB_STATE_DIR:-${WORKDIR}/stub-state}"
 WP_DEBUG_FLAG="${EBANX_L3_WP_DEBUG:-true}"
 
-mkdir -p "${CACHE_DIR}"
-chmod 700 "${CACHE_DIR}"
+if [ -z "${EBANX_L3_CACHE_DIR:-}" ]; then
+  mkdir -p -m 700 "${CACHE_DIR}"
+else
+  mkdir -p "${CACHE_DIR}"
+fi
 
 WP_ARCHIVE="${CACHE_DIR}/wordpress-${WP_VERSION}.tar.gz"
 WC_ARCHIVE="${CACHE_DIR}/woocommerce.${WC_VERSION}.zip"
