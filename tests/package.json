@@ -28,7 +28,7 @@
   "pre-commit": "lint:staged",
   "dependencies": {
     "cypress": "^3.4.1",
-    "eslint": "^5.14.0",
+    "eslint": "^10.17.0",
     "faker": "git://github.com/marak/Faker.js",
     "joi": "^14.3.1",
     "lint-staged": "^8.1.4",
