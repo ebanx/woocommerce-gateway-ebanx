@@ -211,7 +211,6 @@ if ( ! class_exists( 'WC_EBANX' ) ) {
 			 */
 			add_action( 'woocommerce_order_actions_end', array( $this, 'ebanx_metabox_save_post_render_button' ) );
 			add_action( 'woocommerce_process_shop_order_meta', array( $this, 'ebanx_metabox_payment_link_save' ), 60, 1 );
-			add_action( 'save_post', array( $this, 'ebanx_metabox_payment_link_save' ) );
 
 			/**
 			 * My account
@@ -881,6 +880,30 @@ if ( ! class_exists( 'WC_EBANX' ) ) {
 		}
 
 		/**
+		 * Verifies WooCommerce's order-edit save nonce (classic or HPOS).
+		 *
+		 * @param int $order_id Order ID.
+		 * @return bool
+		 */
+		private function has_valid_order_save_nonce( $order_id ) {
+			if ( isset( $_POST['woocommerce_meta_nonce'] ) && is_scalar( $_POST['woocommerce_meta_nonce'] ) ) {
+				$nonce = sanitize_text_field( wp_unslash( (string) $_POST['woocommerce_meta_nonce'] ) );
+				if ( wp_verify_nonce( $nonce, 'woocommerce_save_data' ) ) {
+					return true;
+				}
+			}
+
+			if ( isset( $_POST['_wpnonce'] ) && is_scalar( $_POST['_wpnonce'] ) ) {
+				$nonce = sanitize_text_field( wp_unslash( (string) $_POST['_wpnonce'] ) );
+				if ( wp_verify_nonce( $nonce, 'update-order_' . absint( $order_id ) ) ) {
+					return true;
+				}
+			}
+
+			return false;
+		}
+
+		/**
 		 * Checks if this post is an EBANX Order and call WC_EBANX_Payment_By_Link.
 		 *
 		 * @param  int $post_id The post id.
@@ -902,19 +925,24 @@ if ( ! class_exists( 'WC_EBANX' ) ) {
 			$checkout_url = WC_EBANX_Helper::get_order_meta( $order, '_ebanx_checkout_url', true );
 
 			// Check if is an EBANX request.
-			if ( WC_EBANX_Request::has( 'create_ebanx_payment_link' )
-				&& WC_EBANX_Request::read( 'create_ebanx_payment_link' ) === __( 'Create EBANX Payment Link', 'woocommerce-gateway-ebanx' )
-				&& ! $checkout_url ) {
-
-				$processed[ $order_id ] = true;
-				$this->setup_configs();
-
-				$order->update_meta_data( '_ebanx_instalments', WC_EBANX_Request::read( 'ebanx_instalments', 1 ) );
-				$order->save();
-
-				WC_EBANX_Payment_By_Link::create( $order_id );
+			if ( ! WC_EBANX_Request::has( 'create_ebanx_payment_link' )
+				|| WC_EBANX_Request::read( 'create_ebanx_payment_link' ) !== __( 'Create EBANX Payment Link', 'woocommerce-gateway-ebanx' )
+				|| $checkout_url ) {
+				return;
 			}
-			return;
+
+			if ( ! $this->has_valid_order_save_nonce( $order_id )
+				|| ! WC_EBANX_Payment_By_Link::can_edit_order( $order ) ) {
+				return;
+			}
+
+			$processed[ $order_id ] = true;
+			$this->setup_configs();
+
+			$order->update_meta_data( '_ebanx_instalments', WC_EBANX_Request::read( 'ebanx_instalments', 1 ) );
+			$order->save();
+
+			WC_EBANX_Payment_By_Link::create( $order_id );
 		}
 
 		/**

@@ -118,6 +118,10 @@ abstract class WC_EBANX_Helper {
 		}
 
 		if ( $order instanceof \WC_Order ) {
+			if ( method_exists( $order, 'meta_exists' ) && $order->meta_exists( $key ) ) {
+				return $order->get_meta( $key, $single );
+			}
+
 			$value = $order->get_meta( $key, $single );
 			if ( $single ) {
 				if ( '' !== $value && null !== $value ) {

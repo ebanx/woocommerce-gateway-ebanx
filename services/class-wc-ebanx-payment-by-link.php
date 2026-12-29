@@ -56,14 +56,15 @@ class WC_EBANX_Payment_By_Link {
 	 * @return void
 	 */
 	public static function create( $post_id ) {
-		self::$post_id   = $post_id;
-		self::$order     = wc_get_order( $post_id );
-		self::$configs   = new WC_EBANX_Global_Gateway();
-		self::$validator = new WC_EBANX_Payment_Validator( self::$order );
+		self::$post_id = $post_id;
+		self::$order   = wc_get_order( $post_id );
 
 		if ( ! self::can_create_payment() ) {
 			return;
 		}
+
+		self::$configs   = new WC_EBANX_Global_Gateway();
+		self::$validator = new WC_EBANX_Payment_Validator( self::$order );
 
 		if ( self::$validator->validate() ) {
 			self::$errors = array_merge( self::$errors, self::$validator->get_errors() );
@@ -72,13 +73,44 @@ class WC_EBANX_Payment_By_Link {
 		}
 
 		$response = self::send_request();
-		if ( $response && 'SUCCESS' !== $response['status'] ) {
-			self::add_error( self::get_error_message( $response ) );
-			self::send_errors();
+		if ( ! is_array( $response ) || ! isset( $response['status'] ) || 'SUCCESS' !== $response['status'] ) {
+			if ( is_array( $response ) ) {
+				self::add_error( self::get_error_message( $response ) );
+				self::send_errors();
+			}
 			return;
 		}
 
 		self::post_request( $response['payment']['hash'], $response['redirect_url'] );
+	}
+
+	/**
+	 * Checks object-level order edit authorization and excludes autosaves/revisions.
+	 *
+	 * @param WC_Order|int $order Order instance or order ID.
+	 * @return bool
+	 */
+	public static function can_edit_order( $order ) {
+		if ( is_numeric( $order ) && function_exists( 'wc_get_order' ) ) {
+			$order = wc_get_order( absint( $order ) );
+		}
+
+		if ( ! $order instanceof WC_Order ) {
+			return false;
+		}
+
+		$order_id = $order->get_id();
+		if ( ! $order_id ) {
+			return false;
+		}
+
+		if ( ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE )
+			|| wp_is_post_autosave( $order_id )
+			|| wp_is_post_revision( $order_id ) ) {
+			return false;
+		}
+
+		return current_user_can( 'edit_shop_order', $order_id );
 	}
 
 	/**
@@ -89,17 +121,7 @@ class WC_EBANX_Payment_By_Link {
 	 * @return bool Can we create a payment by link now?
 	 */
 	private static function can_create_payment() {
-		if ( ! self::$order instanceof WC_Order ) {
-			return false;
-		}
-
-		$can_edit = current_user_can( 'manage_woocommerce' )
-			|| current_user_can( 'edit_shop_orders' )
-			|| current_user_can( 'edit_post', self::$post_id );
-
-		return $can_edit
-			&& ! wp_is_post_autosave( self::$post_id )
-			&& ! wp_is_post_revision( self::$post_id );
+		return self::can_edit_order( self::$order );
 	}
 
 	/**
