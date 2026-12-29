@@ -92,22 +92,35 @@ abstract class WC_EBANX_Helper {
 	 * @return int|bool
 	 */
 	public static function get_post_id_by_meta_key_and_value( $key, $value ) {
-		global $wpdb;
-		$meta = $wpdb->get_results(
-			$wpdb->prepare(
-				"SELECT * FROM `{$wpdb->postmeta}` WHERE meta_key = %s AND meta_value = %s",
-				$key,
-				$value
-			)
-		);
-		if ( is_array( $meta ) && ! empty( $meta ) && isset( $meta[0] ) ) {
-			$meta = $meta[0];
-		}
-		if ( is_object( $meta ) ) {
-			return $meta->post_id;
-		} else {
+		if ( ! function_exists( 'get_posts' ) ) {
 			return false;
 		}
+
+		$post_types = function_exists( 'get_post_types' )
+			? array_values( get_post_types( array(), 'names' ) )
+			: array( 'shop_order', 'shop_order_placehold' );
+
+		$posts = get_posts(
+			array(
+				'post_type'              => $post_types,
+				'post_status'            => 'any',
+				'posts_per_page'         => 1,
+				'fields'                 => 'ids',
+				'no_found_rows'          => true,
+				'suppress_filters'       => true,
+				'update_post_term_cache' => false,
+				'update_post_meta_cache' => false,
+				'meta_query'             => array(
+					array(
+						'key'     => (string) $key,
+						'value'   => (string) $value,
+						'compare' => '=',
+					),
+				),
+			)
+		);
+
+		return is_array( $posts ) && ! empty( $posts ) ? absint( $posts[0] ) : false;
 	}
 
 	/**
