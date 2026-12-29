@@ -100,10 +100,14 @@ abstract class WC_EBANX_Helper {
 			? array_values( get_post_types( array(), 'names' ) )
 			: array( 'shop_order', 'shop_order_placehold' );
 
+		$post_statuses = function_exists( 'get_post_stati' )
+			? array_values( array_unique( array_merge( array_keys( get_post_stati() ), array( 'trash' ) ) ) )
+			: array( 'any', 'trash' );
+
 		$posts = get_posts(
 			array(
 				'post_type'              => $post_types,
-				'post_status'            => 'any',
+				'post_status'            => $post_statuses,
 				'posts_per_page'         => 1,
 				'fields'                 => 'ids',
 				'no_found_rows'          => true,
