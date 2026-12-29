@@ -62,6 +62,7 @@ class WC_EBANX_Environment {
 		$interpreter->version          = PHP_VERSION;
 		$this->interpreter             = $interpreter;
 
+		$web_server = null;
 		if ( PHP_SAPI !== 'cgi-fcgi' && PHP_SAPI !== 'cli' ) {
 			$web_server_information_string = (string) filter_input( INPUT_SERVER, 'SERVER_SOFTWARE' );
 			$web_server_value_parts_array  = explode( ' ', $web_server_information_string );

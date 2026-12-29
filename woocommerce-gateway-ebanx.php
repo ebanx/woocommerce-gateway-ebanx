@@ -107,6 +107,41 @@ if ( ! class_exists( 'WC_EBANX' ) ) {
 		private $settings = [];
 
 		/**
+		 * Notice helper instance.
+		 *
+		 * @var WC_EBANX_Notice
+		 */
+		public $notices;
+
+		/**
+		 * Global gateway configuration instance.
+		 *
+		 * @var WC_EBANX_Global_Gateway
+		 */
+		public $configs;
+
+		/**
+		 * Whether sandbox mode is enabled.
+		 *
+		 * @var bool
+		 */
+		public $is_sandbox_mode = false;
+
+		/**
+		 * Active integration private key.
+		 *
+		 * @var string
+		 */
+		public $private_key = '';
+
+		/**
+		 * Active integration public key.
+		 *
+		 * @var string
+		 */
+		public $public_key = '';
+
+		/**
 		 * Initialize the plugin public actions.
 		 */
 		private function __construct() {

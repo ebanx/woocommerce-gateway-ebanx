@@ -106,6 +106,20 @@ final class WC_EBANX_Global_Gateway extends WC_Payment_Gateway {
 	);
 
 	/**
+	 * Notice helper instance.
+	 *
+	 * @var WC_EBANX_Notice
+	 */
+	public $notices;
+
+	/**
+	 * Store currency code.
+	 *
+	 * @var string
+	 */
+	public $merchant_currency;
+
+	/**
 	 * Constructor
 	 */
 	public function __construct() {

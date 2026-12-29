@@ -122,6 +122,55 @@ class WC_EBANX_Gateway extends WC_Payment_Gateway {
 	 */
 	public $user_id;
 
+	/**
+	 * Global gateway configuration instance.
+	 *
+	 * @var WC_EBANX_Global_Gateway
+	 */
+	public $configs;
+
+	/**
+	 * Whether sandbox mode is enabled.
+	 *
+	 * @var bool
+	 */
+	protected $is_sandbox_mode;
+
+	/**
+	 * Active integration private key.
+	 *
+	 * @var string
+	 */
+	protected $private_key;
+
+	/**
+	 * Active integration public key.
+	 *
+	 * @var string
+	 */
+	protected $public_key;
+
+	/**
+	 * WooCommerce logger instance.
+	 *
+	 * @var WC_Logger
+	 */
+	protected $log;
+
+	/**
+	 * Billing field names map.
+	 *
+	 * @var array
+	 */
+	public $names;
+
+	/**
+	 * Store currency code.
+	 *
+	 * @var string
+	 */
+	protected $merchant_currency;
+
 	const REQUIRED_MARK = ' <abbr class="required" title="required">*</abbr>';
 
 	/**
