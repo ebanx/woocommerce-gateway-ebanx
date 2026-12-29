@@ -25,6 +25,13 @@ abstract class WC_EBANX_Credit_Card_Gateway extends WC_EBANX_New_Gateway {
 	protected $instalment_rates = array();
 
 	/**
+	 * Country local currency code.
+	 *
+	 * @var string
+	 */
+	public $currency_code;
+
+	/**
 	 * Constructor
 	 */
 	public function __construct() {

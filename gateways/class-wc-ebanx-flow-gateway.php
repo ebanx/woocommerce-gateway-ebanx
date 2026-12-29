@@ -12,6 +12,20 @@ if ( ! defined( 'ABSPATH' ) ) {
 abstract class WC_EBANX_Flow_Gateway extends WC_EBANX_Redirect_Gateway {
 
 	/**
+	 * Checkout template filename.
+	 *
+	 * @var string
+	 */
+	public $template_file;
+
+	/**
+	 * Flow payment method identifier.
+	 *
+	 * @var string
+	 */
+	public $flow_payment_method;
+
+	/**
 	 * Constructor
 	 */
 	public function __construct() {

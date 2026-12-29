@@ -23,6 +23,7 @@ Run with `error_reporting(E_ALL)` and a strict error handler that fails on any `
 5. **Input validation matrix:** Test `ebanx_update_converted_value()` with supported and unsupported `country`, `currency`, and `instalments` (including `0`, negative, above country max, and unoffered terms for small cart totals).
 6. **Non-order `save_post`:** Trigger `WC_EBANX::ebanx_metabox_payment_link_save( $post_id )` on a regular WordPress post/page ID (`wc_get_order()` returns `false`).
 7. **Nullable exception constructor:** Instantiate `new WC_EBANX_Payment_Exception( 'msg', 'CODE' )` and `new WC_EBANX_Payment_Exception( 'msg', 'CODE', null )` under PHP 8.4/8.5 without implicit-nullable deprecations.
+8. **Dynamic property deprecations (PHP 8.2–8.5):** Boot WordPress + WooCommerce with `E_ALL` and instantiate `WC_EBANX::get_instance()`, `WC_EBANX_Global_Gateway`, `WC_EBANX_Gateway`, all 24 country/payment gateways (`WC_EBANX_Credit_Card_{BR,MX,CO,AR}_Gateway`, `WC_EBANX_Multicaja_Gateway`, `WC_EBANX_Webpay_Gateway`, cash/wallet/transfer/Pix gateways), `WC_EBANX_Api_Controller`, `WC_EBANX_One_Click`, `WC_EBANX_Notice`, `WC_EBANX_Api`, `WC_EBANX_My_Account`, and `WC_EBANX_Environment`; assert **0** `E_DEPRECATED` (`Creation of dynamic property`) and **0** `E_WARNING` in plugin files (excluding third-party `vendor/ebanx/benjamin`).
 
 ## 3. Unauthorized Paths (Zero Outbound EBANX Calls)
 
