@@ -80,3 +80,83 @@ jobs:
 
       - name: L2 — JavaScript unit tests (node --test)
         run: node --test tests/js/*.test.mjs
+
+  l3-integration:
+    name: L3 ${{ matrix.name }} (PHP ${{ matrix.php }} / WP ${{ matrix.wp }} / WC ${{ matrix.wc }})
+    runs-on: ubuntu-24.04
+    services:
+      mysql:
+        image: mysql:8.0.36
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: ebanx_l3_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot --silent"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Minimum Classic
+            php: '7.3'
+            wp: '5.5.15'
+            wc: '4.5.3'
+            storage: classic
+          - name: Modern Classic (WP < 6.2)
+            php: '8.0'
+            wp: '6.1.7'
+            wc: '5.7.1'
+            storage: classic
+          - name: Pre-10.7 HPOS (sync OFF)
+            php: '8.2'
+            wp: '6.6.2'
+            wc: '9.6.2'
+            storage: hpos
+          - name: Current HPOS (sync OFF)
+            php: '8.5'
+            wp: '7.2'
+            wc: '11.4.1'
+            storage: hpos
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP ${{ matrix.php }}
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mysqli, curl, mbstring, xml, zip, json
+          tools: composer:v2
+          coverage: none
+
+      - name: Install runtime Composer dependencies (ebanx/benjamin)
+        run: composer install --no-dev --no-interaction --prefer-dist --no-progress
+
+      - name: Configure MySQL native password for PHP 7.3+ compatibility
+        run: |
+          mysql -h 127.0.0.1 -P 3306 -u root -proot -e "ALTER USER 'root'@'%' IDENTIFIED WITH mysql_native_password BY 'root'; FLUSH PRIVILEGES;"
+
+      - name: Record runtime metadata
+        run: |
+          echo "Commit: ${GITHUB_SHA}"
+          echo "Profile: ${{ matrix.name }} (WP=${{ matrix.wp }} WC=${{ matrix.wc }} storage=${{ matrix.storage }})"
+          php -v
+
+      - name: L3 — Provision pinned WordPress + WooCommerce + EBANX site
+        env:
+          EBANX_L3_WP_VERSION: ${{ matrix.wp }}
+          EBANX_L3_WC_VERSION: ${{ matrix.wc }}
+          EBANX_L3_STORAGE_MODE: ${{ matrix.storage }}
+          EBANX_L3_DB_HOST: 127.0.0.1
+          EBANX_L3_DB_PORT: '3306'
+          EBANX_L3_DB_NAME: ebanx_l3_test
+          EBANX_L3_DB_USER: root
+          EBANX_L3_DB_PASS: root
+        run: bash tests/l3-integration/provision.sh
+
+      - name: L3 — Run live WP/WC integration & HTTP suite (E_ALL, fail-closed egress)
+        run: php tests/l3-integration/run.php
