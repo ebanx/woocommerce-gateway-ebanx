@@ -19,7 +19,7 @@ class WC_EBANX_Capture_Payment {
 	public static function add_order_capture_button( $actions, $order ) {
 		if ( $order->get_status() !== 'on-hold'
 			|| strpos( $order->get_payment_method(), 'ebanx-credit-card' ) !== 0
-			|| ! current_user_can( 'administrator' ) ) {
+			|| ! current_user_can( 'manage_woocommerce' ) ) {
 			return $actions;
 		}
 
@@ -69,7 +69,7 @@ class WC_EBANX_Capture_Payment {
 
 		if ( is_array( $actions ) && $current_order->get_status() === 'on-hold'
 			&& strpos( $current_order->get_payment_method(), 'ebanx-credit-card' ) === 0
-			&& current_user_can( 'administrator' ) ) {
+			&& current_user_can( 'manage_woocommerce' ) ) {
 			$actions['ebanx_capture_order'] = __( 'Capture payment on EBANX', 'woocommerce-gateway-ebanx' );
 		}
 
@@ -98,7 +98,7 @@ class WC_EBANX_Capture_Payment {
 	public static function capture_payment( $order_id, $allowed_statuses = array( 'on-hold' ) ) {
 		$order_id = absint( $order_id );
 
-		if ( $order_id <= 0 || ! current_user_can( 'administrator' ) ) {
+		if ( $order_id <= 0 || ! current_user_can( 'manage_woocommerce' ) ) {
 			wp_redirect( get_site_url() );
 			return;
 		}

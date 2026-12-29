@@ -6,7 +6,7 @@ This guide defines the repeatable verification gate for PHP 8+ compatibility and
 
 - **Disposable local instance only:** Use a local-only WordPress + WooCommerce instance bound to `127.0.0.1` / `localhost` with pinned versions (e.g., WordPress `7.2`, WooCommerce `10.x`, PHP `8.5.8`; also verify against PHP `8.0`/`8.4` and the plugin's declared PHP minimum when updating runtime support). Note: the legacy `docker-compose.yml` builds PHP 7.x and defaults to WooCommerce `5.7.1`, so PHP 8+ verification requires a PHP 8+ runtime container or local PHP 8+ server.
 - **Seeded test fixtures:**
-  - Two distinct non-admin customer accounts (`customer_a`, `customer_b`) and one `administrator` account.
+  - Two distinct customer accounts without `manage_woocommerce` (`customer_a`, `customer_b`), one `shop_manager` account (`manage_woocommerce` without `administrator` role), and one `administrator` account.
   - One guest order (`user_id = 0`) with a valid `order_key` (`wc_order_...`).
   - One `on-hold` EBANX credit-card order (`ebanx-credit-card-br`) owned by `customer_a` with `_ebanx_payment_hash` populated (and a second ineligible order without hash / in `processing` status).
   - One `on-hold` EBANX cash order (`ebanx-banking-ticket`) owned by `customer_a` with `_ebanx_payment_hash` populated (and a second ineligible `processing` / non-cash order).
@@ -41,15 +41,18 @@ Attach an outbound HTTP counter/guard (e.g., WordPress `pre_http_request` filter
   - Anonymous visitor (`user_id = 0`) attempting to cancel a guest order (`order->get_user_id() === 0`) -> redirect, 0 EBANX calls.
   - `customer_b` attempting to cancel `customer_a`'s order -> redirect, 0 EBANX calls.
   - `customer_a` attempting to cancel a non-`on-hold`, non-cash, or hashless order -> redirect, 0 EBANX calls.
-- **`capture_payment` (admin list `?ebanx=capture-payment` and dropdown `woocommerce_order_action_ebanx_capture_order`):**
-  - Missing/invalid `_wpnonce` on controller endpoint -> redirect, 0 EBANX calls.
-  - Non-admin user (`customer_a` or anonymous) on both controller and dropdown paths -> redirect, 0 EBANX calls.
-  - Admin attempting to capture invalid order ID, non-`on-hold` order, non-credit-card order, or order missing `_ebanx_payment_hash` -> redirect, 0 EBANX calls.
+- **`capture_payment` (order list `?ebanx=capture-payment` and dropdown `woocommerce_order_action_ebanx_capture_order`):**
+  - Missing/invalid `_wpnonce` on controller endpoint -> redirect, 0 EBANX calls, no order mutations.
+  - User without `manage_woocommerce` capability (`customer_a`, `subscriber`, or anonymous) on both UI entry points (`add_order_capture_button`, `add_auto_capture_dropdown`) and execution paths (controller + dropdown) -> UI hidden, execution redirects with 0 EBANX calls and no mutations.
+  - Authorized `manage_woocommerce` user attempting to capture invalid order ID, non-`on-hold` order, non-credit-card order, or order missing `_ebanx_payment_hash` -> redirect, 0 EBANX calls, no mutations.
 
 ## 4. Authorized Paths, Parity, and HPOS Scope
 
-- **Manual capture (authorized `administrator`):**
-  - Exercise both the admin order list action (`WC_EBANX_Api_Controller::capture_payment`) and the order-actions dropdown (`WC_EBANX_Capture_Payment::capture_from_order_dropdown`) against mocked `paymentInfo()->findByHash` + `captureByHash` responses.
+- **Manual capture role matrix (`manage_woocommerce` capability):**
+  - `administrator` (`manage_woocommerce = true`): sees list button and order-actions dropdown; executes capture.
+  - `shop_manager` (`manage_woocommerce = true`, `administrator = false`): sees list button and order-actions dropdown; executes capture.
+  - `customer` / anonymous / custom role without `manage_woocommerce`: UI hidden; controller and dropdown execution rejected with 0 EBANX calls and no mutations.
+  - Exercise both the order list action (`WC_EBANX_Api_Controller::capture_payment`) and the order-actions dropdown (`WC_EBANX_Capture_Payment::capture_from_order_dropdown`) against mocked `paymentInfo()->findByHash` + `captureByHash` responses.
   - Verify `CO` (success) marks order paid (`payment_complete()`), adds the capture order note, and redirects to the order edit URL; verify `CA` (failed) transitions order to `failed` with note; verify `capture_available = false` aborts before `captureByHash`.
 - **Order cancellation (authorized `customer_a`):**
   - With valid nonce on an eligible `on-hold` cash order with `_ebanx_payment_hash`, verify `cancelPayment()->request( $hash )` is called with the exact hash, `SUCCESS` sets status to `cancelled`, and redirects to `$order->get_view_order_url()`.

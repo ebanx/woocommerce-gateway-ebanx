@@ -83,7 +83,7 @@ class WC_EBANX_Api_Controller {
 		$nonce     = is_string( $raw_nonce ) ? sanitize_text_field( wp_unslash( $raw_nonce ) ) : '';
 
 		if ( $order_id <= 0
-			|| ! current_user_can( 'administrator' )
+			|| ! current_user_can( 'manage_woocommerce' )
 			|| ! wp_verify_nonce( $nonce, 'ebanx_capture_payment_' . $order_id )
 		) {
 			wp_redirect( get_site_url() );
