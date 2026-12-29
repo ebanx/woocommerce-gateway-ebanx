@@ -108,7 +108,8 @@ class WC_EBANX_Pix_Gateway extends WC_EBANX_New_Gateway {
 	protected function save_order_meta_fields( $order, $request ) {
 		parent::save_order_meta_fields( $order, $request );
 
-		update_post_meta( $order->get_id(), '_qr_code_value', $request->payment->pix->qr_code_value );
+		$order->update_meta_data( '_qr_code_value', $request->payment->pix->qr_code_value );
+		$order->save();
 	}
 
 	/**
@@ -118,10 +119,10 @@ class WC_EBANX_Pix_Gateway extends WC_EBANX_New_Gateway {
 	 * @return void
 	 */
 	public static function thankyou_page( $order ) {
-		$qr_code            = get_post_meta( $order->get_id(), '_qr_code_value', true );
-		$customer_email     = get_post_meta( $order->get_id(), '_billing_email', true );
-		$customer_name      = get_post_meta( $order->get_id(), '_billing_first_name', true );
-		$pix_hash           = get_post_meta( $order->get_id(), '_ebanx_payment_hash', true );
+		$qr_code            = \EBANX\Plugin\Services\WC_EBANX_Helper::get_order_meta( $order, '_qr_code_value', true );
+		$customer_email     = $order->get_billing_email();
+		$customer_name      = $order->get_billing_first_name();
+		$pix_hash           = \EBANX\Plugin\Services\WC_EBANX_Helper::get_order_meta( $order, '_ebanx_payment_hash', true );
 
 		$data = array(
 			'data'         => array(

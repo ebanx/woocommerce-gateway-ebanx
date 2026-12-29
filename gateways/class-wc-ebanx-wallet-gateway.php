@@ -77,7 +77,7 @@ class WC_EBANX_Wallet_Gateway extends WC_EBANX_Redirect_Gateway {
 	 * @throws Exception Throw parameter missing exception.
 	 */
 	protected function save_order_meta_fields( $order, $request ) {
-		update_post_meta( $order->get_id(), '_ebanx_wallet', $this->api_name );
+		$order->update_meta_data( '_ebanx_wallet', $this->api_name );
 
 		parent::save_order_meta_fields( $order, $request );
 	}

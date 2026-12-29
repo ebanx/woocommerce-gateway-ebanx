@@ -144,8 +144,9 @@ class WC_EBANX_Debit_Card_Gateway extends WC_EBANX_New_Gateway {
 	protected function save_order_meta_fields( $order, $request ) {
 		parent::save_order_meta_fields( $order, $request );
 
-		update_post_meta( $order->get_id(), '_cards_brand_name', $request->payment->payment_type_code );
-		update_post_meta( $order->get_id(), '_masked_card_number', WC_EBANX_Request::read( 'ebanx_masked_card_number' ) );
+		$order->update_meta_data( '_cards_brand_name', $request->payment->payment_type_code );
+		$order->update_meta_data( '_masked_card_number', WC_EBANX_Request::read( 'ebanx_masked_card_number' ) );
+		$order->save();
 	}
 
 	/**
@@ -159,9 +160,9 @@ class WC_EBANX_Debit_Card_Gateway extends WC_EBANX_New_Gateway {
 
 		$data = array(
 			'data'         => array(
-				'card_brand_name' => get_post_meta( $order->get_id(), '_cards_brand_name', true ),
+				'card_brand_name' => \EBANX\Plugin\Services\WC_EBANX_Helper::get_order_meta( $order, '_cards_brand_name', true ),
 				'order_amount'    => $order_amount,
-				'masked_card'     => substr( get_post_meta( $order->get_id(), '_masked_card_number', true ), -4 ),
+				'masked_card'     => substr( (string) \EBANX\Plugin\Services\WC_EBANX_Helper::get_order_meta( $order, '_masked_card_number', true ), -4 ),
 				'customer_email'  => $order->get_billing_email(),
 				'customer_name'   => $order->get_billing_first_name(),
 			),

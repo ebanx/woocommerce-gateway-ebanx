@@ -412,7 +412,7 @@ class WC_EBANX_New_Gateway extends WC_EBANX_Gateway {
 		try {
 			$order = wc_get_order( $order_id );
 
-			$hash = get_post_meta( $order_id, '_ebanx_payment_hash', true );
+			$hash = $order instanceof WC_Order ? WC_EBANX_Helper::get_order_meta( $order, '_ebanx_payment_hash', true ) : '';
 
 			do_action( 'ebanx_before_process_refund', $order, $hash );
 
@@ -452,7 +452,8 @@ class WC_EBANX_New_Gateway extends WC_EBANX_Gateway {
 			// translators: plasceholders contain amount, refund id and reason.
 			$order->add_order_note( sprintf( __( 'EBANX: Refund requested. %1$s - Refund ID: %2$s - Reason: %3$s.', 'woocommerce-gateway-ebanx' ), wc_price( $amount ), $response['refund']['id'], $reason ) );
 
-			update_post_meta( $order_id, '_ebanx_payment_refunds', $refunds );
+			$order->update_meta_data( '_ebanx_payment_refunds', $refunds );
+			$order->save();
 
 			do_action( 'ebanx_after_process_refund', $order, $response, $refunds );
 
@@ -675,9 +676,12 @@ class WC_EBANX_New_Gateway extends WC_EBANX_Gateway {
 			]
 		);
 
-		$order_id = WC_EBANX_Helper::get_post_id_by_meta_key_and_value( '_ebanx_payment_hash', $data['payment']['hash'] );
+		$order_id = WC_EBANX_Helper::get_order_id_by_meta_key_and_value( '_ebanx_payment_hash', $data['payment']['hash'] );
 
-		$order = new WC_Order( $order_id );
+		$order = $order_id ? wc_get_order( $order_id ) : false;
+		if ( ! $order instanceof WC_Order ) {
+			return false;
+		}
 
 		switch ( strtoupper( $notification_type ) ) {
 			case 'REFUND':
@@ -748,7 +752,10 @@ class WC_EBANX_New_Gateway extends WC_EBANX_Gateway {
 	 * @return void
 	 */
 	final public function process_refund_hook( $order, $data ) {
-		$refunds = current( get_post_meta( $order->get_id(), '_ebanx_payment_refunds' ) );
+		$refunds = WC_EBANX_Helper::get_order_meta( $order, '_ebanx_payment_refunds', true );
+		if ( ! is_array( $refunds ) ) {
+			$refunds = array();
+		}
 
 		foreach ( $refunds as $k => $ref ) {
 			foreach ( $data['payment']['refunds'] as $refund ) {
@@ -771,7 +778,8 @@ class WC_EBANX_New_Gateway extends WC_EBANX_Gateway {
 			}
 		}
 
-		update_post_meta( $order->get_id(), '_ebanx_payment_refunds', $refunds );
+		$order->update_meta_data( '_ebanx_payment_refunds', $refunds );
+		$order->save();
 	}
 
 	/**

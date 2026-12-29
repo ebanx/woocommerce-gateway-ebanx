@@ -39,8 +39,8 @@ class WC_EBANX_Wallet_Nequi_Gateway extends WC_EBANX_Wallet_Gateway {
 	public static function thankyou_page( $order ) {
 		$data = [
 			'data'         => [
-				'wallet_name'   => get_post_meta( $order->get_id(), '_ebanx_wallet_nequi', true ),
-				'customer_name' => get_post_meta( $order->get_id(), '_billing_first_name', true ),
+				'wallet_name'   => \EBANX\Plugin\Services\WC_EBANX_Helper::get_order_meta( $order, '_ebanx_wallet_nequi', true ),
+				'customer_name' => $order->get_billing_first_name(),
 			],
 			'order_status' => $order->get_status(),
 			'method'       => 'nequi',

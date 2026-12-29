@@ -9,6 +9,7 @@ use Ebanx\Benjamin\Models\Country;
 use Ebanx\Benjamin\Models\Person;
 use Ebanx\Benjamin\Models\Request;
 use EBANX\Plugin\Services\WC_EBANX_Constants;
+use EBANX\Plugin\Services\WC_EBANX_Helper;
 use EBANX\Plugin\Services\WC_EBANX_Payment_Validator;
 use EBANX\Plugin\Services\WC_EBANX_Api;
 use EBANX\Plugin\Services\WC_EBANX_Flash;
@@ -55,14 +56,15 @@ class WC_EBANX_Payment_By_Link {
 	 * @return void
 	 */
 	public static function create( $post_id ) {
-		self::$post_id   = $post_id;
-		self::$order     = wc_get_order( $post_id );
-		self::$configs   = new WC_EBANX_Global_Gateway();
-		self::$validator = new WC_EBANX_Payment_Validator( self::$order );
+		self::$post_id = $post_id;
+		self::$order   = wc_get_order( $post_id );
 
 		if ( ! self::can_create_payment() ) {
 			return;
 		}
+
+		self::$configs   = new WC_EBANX_Global_Gateway();
+		self::$validator = new WC_EBANX_Payment_Validator( self::$order );
 
 		if ( self::$validator->validate() ) {
 			self::$errors = array_merge( self::$errors, self::$validator->get_errors() );
@@ -71,13 +73,66 @@ class WC_EBANX_Payment_By_Link {
 		}
 
 		$response = self::send_request();
-		if ( $response && 'SUCCESS' !== $response['status'] ) {
-			self::add_error( self::get_error_message( $response ) );
-			self::send_errors();
+		if ( ! is_array( $response ) || ! isset( $response['status'] ) || 'SUCCESS' !== $response['status'] ) {
+			if ( is_array( $response ) ) {
+				self::add_error( self::get_error_message( $response ) );
+				self::send_errors();
+			}
 			return;
 		}
 
 		self::post_request( $response['payment']['hash'], $response['redirect_url'] );
+	}
+
+	/**
+	 * Checks object-level order edit authorization and excludes autosaves/revisions.
+	 *
+	 * @param WC_Order|int $order Order instance or order ID.
+	 * @return bool
+	 */
+	public static function can_edit_order( $order ) {
+		if ( is_numeric( $order ) && function_exists( 'wc_get_order' ) ) {
+			$order = wc_get_order( absint( $order ) );
+		}
+
+		if ( ! $order instanceof WC_Order ) {
+			return false;
+		}
+
+		$order_id = $order->get_id();
+		if ( ! $order_id ) {
+			return false;
+		}
+
+		if ( ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE )
+			|| wp_is_post_autosave( $order_id )
+			|| wp_is_post_revision( $order_id ) ) {
+			return false;
+		}
+
+		if ( current_user_can( 'edit_shop_order', $order_id ) ) {
+			return true;
+		}
+
+		// WooCommerce < 10.7 lacks HposOrderCapabilityHelper: with HPOS sync off,
+		// map_meta_cap() checks placeholder/missing posts against generic blog caps.
+		if ( ! class_exists( '\Automattic\WooCommerce\Internal\DataStores\Orders\HposOrderCapabilityHelper' )
+			&& class_exists( '\Automattic\WooCommerce\Utilities\OrderUtil' )
+			&& method_exists( '\Automattic\WooCommerce\Utilities\OrderUtil', 'custom_orders_table_usage_is_enabled' )
+			&& \Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled() ) {
+			$post = function_exists( 'get_post' ) ? get_post( $order_id ) : null;
+			if ( ! $post || 'shop_order_placehold' === $post->post_type ) {
+				$order_type_ob = function_exists( 'get_post_type_object' ) ? get_post_type_object( 'shop_order' ) : null;
+				if ( $order_type_ob && isset( $order_type_ob->cap->edit_others_posts, $order_type_ob->cap->edit_published_posts ) ) {
+					return current_user_can( $order_type_ob->cap->edit_others_posts )
+						&& current_user_can( $order_type_ob->cap->edit_published_posts );
+				}
+				return current_user_can( 'edit_others_shop_orders' )
+					&& current_user_can( 'edit_published_shop_orders' );
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -88,9 +143,7 @@ class WC_EBANX_Payment_By_Link {
 	 * @return bool Can we create a payment by link now?
 	 */
 	private static function can_create_payment() {
-		return current_user_can( 'edit_post', self::$post_id )
-				&& ! wp_is_post_autosave( self::$post_id )
-				&& ! wp_is_post_revision( self::$post_id );
+		return self::can_edit_order( self::$order );
 	}
 
 	/**
@@ -128,7 +181,7 @@ class WC_EBANX_Payment_By_Link {
 				'type'                => empty( self::$order->get_payment_method() ) ? '_all' : WC_EBANX_Constants::$gateway_to_payment_type_code[ self::$order->get_payment_method() ],
 				'merchantPaymentCode' => substr( self::$order->get_id() . '_' . md5( time() ), 0, 40 ),
 				'amount'              => self::$order->get_total(),
-				'maxInstalments'      => get_post_meta( self::$order->get_id(), '_ebanx_instalments', true ),
+				'maxInstalments'      => WC_EBANX_Helper::get_order_meta( self::$order, '_ebanx_instalments', true ),
 				'manualReview'        => 'yes' === self::$configs->settings['manual_review_enabled'],
 			]
 		);
@@ -161,8 +214,9 @@ class WC_EBANX_Payment_By_Link {
 	 */
 	private static function post_request( $hash, $url ) {
 		self::$order->add_order_note( __( 'EBANX: Your order was created via EBANX.', 'woocommerce-gateway-ebanx' ) );
-		update_post_meta( self::$post_id, '_ebanx_payment_hash', $hash );
-		update_post_meta( self::$post_id, '_ebanx_checkout_url', $url );
+		self::$order->update_meta_data( '_ebanx_payment_hash', $hash );
+		self::$order->update_meta_data( '_ebanx_checkout_url', $url );
+		self::$order->save();
 	}
 
 	/**

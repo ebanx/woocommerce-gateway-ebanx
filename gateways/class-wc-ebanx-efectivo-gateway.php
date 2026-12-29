@@ -85,7 +85,8 @@ class WC_EBANX_Efectivo_Gateway extends WC_EBANX_New_Gateway {
 	protected function save_order_meta_fields( $order, $request ) {
 		parent::save_order_meta_fields( $order, $request );
 
-		update_post_meta( $order->get_id(), '_efectivo_url', $request->payment->voucher_url );
+		$order->update_meta_data( '_efectivo_url', $request->payment->voucher_url );
+		$order->save();
 	}
 
 	/**
@@ -95,12 +96,12 @@ class WC_EBANX_Efectivo_Gateway extends WC_EBANX_New_Gateway {
 	 * @return void
 	 */
 	public static function thankyou_page( $order ) {
-		$efectivo_url   = get_post_meta( $order->get_id(), '_efectivo_url', true );
+		$efectivo_url   = \EBANX\Plugin\Services\WC_EBANX_Helper::get_order_meta( $order, '_efectivo_url', true );
 		$efectivo_basic = $efectivo_url . '&format=basic';
 		$efectivo_pdf   = $efectivo_url . '&format=pdf';
 		$efectivo_print = $efectivo_url . '&format=print';
-		$customer_email = get_post_meta( $order->get_id(), '_ebanx_payment_customer_email', true );
-		$efectivo_hash  = get_post_meta( $order->get_id(), '_ebanx_payment_hash', true );
+		$customer_email = \EBANX\Plugin\Services\WC_EBANX_Helper::get_order_meta( $order, '_ebanx_payment_customer_email', true );
+		$efectivo_hash  = \EBANX\Plugin\Services\WC_EBANX_Helper::get_order_meta( $order, '_ebanx_payment_hash', true );
 
 		$data = array(
 			'data'         => array(

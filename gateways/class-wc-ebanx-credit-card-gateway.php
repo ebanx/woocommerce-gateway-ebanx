@@ -269,9 +269,10 @@ abstract class WC_EBANX_Credit_Card_Gateway extends WC_EBANX_New_Gateway {
 	protected function save_order_meta_fields( $order, $request ) {
 		parent::save_order_meta_fields( $order, $request );
 
-		update_post_meta( $order->get_id(), '_cards_brand_name', $request->payment->payment_type_code );
-		update_post_meta( $order->get_id(), '_instalments_number', $request->payment->instalments );
-		update_post_meta( $order->get_id(), '_masked_card_number', WC_EBANX_Request::read( 'ebanx_masked_card_number' ) );
+		$order->update_meta_data( '_cards_brand_name', $request->payment->payment_type_code );
+		$order->update_meta_data( '_instalments_number', $request->payment->instalments );
+		$order->update_meta_data( '_masked_card_number', WC_EBANX_Request::read( 'ebanx_masked_card_number' ) );
+		$order->save();
 	}
 
 	/**
@@ -334,19 +335,20 @@ abstract class WC_EBANX_Credit_Card_Gateway extends WC_EBANX_New_Gateway {
 	public function process_payment( $order_id ) {// phpcs:disable
 		$has_instalments = ( WC_EBANX_Request::has( 'ebanx_billing_instalments' ) || WC_EBANX_Request::has( 'ebanx-credit-card-installments' ) );
 		$order = wc_get_order($order_id);
-		$country_abbr = trim(strtolower(get_post_meta($order_id, '_billing_country', true)));
+		$country_abbr = trim(strtolower($order->get_billing_country()));
 		$this->ebanx_gateway = $this->ebanx->creditCard( $this->get_credit_card_config( $country_abbr ) );
 
 		if ( $has_instalments ) {
 			$country         = Country::fromIso($country_abbr);
-			$total_price     = get_post_meta( $order_id, '_order_total', true );
+			$total_price     = $order->get_total();
 			$instalments     = WC_EBANX_Request::has( 'ebanx_billing_instalments' ) ? WC_EBANX_Request::read( 'ebanx_billing_instalments' ) : WC_EBANX_Request::read( 'ebanx-credit-card-installments' );
 			$instalment_term = self::get_instalment_term( $this->ebanx_gateway->getPaymentTermsForCountryAndValue( $country, $total_price ), $instalments);
 
 			$total_price = $instalment_term->baseAmount;
 
 			$total_price *= $instalment_term->instalmentNumber;
-			update_post_meta( $order_id, '_order_total', $total_price );
+			$order->set_total( $total_price );
+			$order->save();
 		}
 		return parent::process_payment( $order_id );
 	}// phpcs:enable
@@ -359,8 +361,8 @@ abstract class WC_EBANX_Credit_Card_Gateway extends WC_EBANX_New_Gateway {
 	 */
 	public static function thankyou_page( $order ) {
 		$order_amount       = $order->get_total();
-		$instalments_number = get_post_meta( $order->get_id(), '_instalments_number', true ) ?: 1;
-		$country            = trim( strtolower( get_post_meta( $order->get_id(), '_billing_country', true ) ) );
+		$instalments_number = WC_EBANX_Helper::get_order_meta( $order, '_instalments_number', true ) ?: 1;
+		$country            = trim( strtolower( $order->get_billing_country() ) );
 		$currency           = $order->get_order_currency();
 
 		if ( WC_EBANX_Constants::COUNTRY_BRAZIL === $country && WC_EBANX_Helper::should_apply_taxes() ) {
@@ -369,14 +371,14 @@ abstract class WC_EBANX_Credit_Card_Gateway extends WC_EBANX_New_Gateway {
 
 		$data = array(
 			'data'         => array(
-				'card_brand_name'    => get_post_meta( $order->get_id(), '_cards_brand_name', true ),
+				'card_brand_name'    => WC_EBANX_Helper::get_order_meta( $order, '_cards_brand_name', true ),
 				'instalments_number' => $instalments_number,
 				'instalments_amount' => wc_price( round( $order_amount / $instalments_number, 2 ), array( 'currency' => $currency ) ),
-				'masked_card'        => substr( get_post_meta( $order->get_id(), '_masked_card_number', true ), -4 ),
+				'masked_card'        => substr( (string) WC_EBANX_Helper::get_order_meta( $order, '_masked_card_number', true ), -4 ),
 				'customer_email'     => $order->get_billing_email(),
 				'customer_name'      => $order->get_billing_first_name(),
 				'total'              => wc_price( $order_amount, array( 'currency' => $currency ) ),
-				'hash'               => get_post_meta( $order->get_id(), '_ebanx_payment_hash', true ),
+				'hash'               => WC_EBANX_Helper::get_order_meta( $order, '_ebanx_payment_hash', true ),
 			),
 			'order_status' => $order->get_status(),
 			'method'       => $order->get_payment_method(),

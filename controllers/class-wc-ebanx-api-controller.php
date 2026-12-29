@@ -248,35 +248,11 @@ class WC_EBANX_Api_Controller {
 	 * @return WC_Order|null
 	 */
 	private function find_order_by_payment_hash( $hash ) {
-		$order_id = WC_EBANX_Helper::get_post_id_by_meta_key_and_value( '_ebanx_payment_hash', $hash );
+		$order_id = WC_EBANX_Helper::get_order_id_by_meta_key_and_value( '_ebanx_payment_hash', $hash );
 		if ( ! empty( $order_id ) ) {
 			$order = wc_get_order( absint( $order_id ) );
-			if ( $order instanceof WC_Order ) {
-				$order_hash = (string) $order->get_meta( '_ebanx_payment_hash', true );
-				$post_hash  = function_exists( 'get_post_meta' ) ? (string) get_post_meta( $order->get_id(), '_ebanx_payment_hash', true ) : '';
-				if ( $order_hash === $hash || $post_hash === $hash ) {
-					return $order;
-				}
-			}
-		}
-
-		if ( function_exists( 'wc_get_orders' ) ) {
-			$orders = wc_get_orders(
-				array(
-					'limit'      => 1,
-					'meta_query' => array(
-						array(
-							'key'     => '_ebanx_payment_hash',
-							'value'   => $hash,
-							'compare' => '=',
-						),
-					),
-				)
-			);
-			if ( is_array( $orders ) && ! empty( $orders ) && $orders[0] instanceof WC_Order
-				&& (string) $orders[0]->get_meta( '_ebanx_payment_hash', true ) === $hash
-			) {
-				return $orders[0];
+			if ( $order instanceof WC_Order && (string) WC_EBANX_Helper::get_order_meta( $order, '_ebanx_payment_hash', true ) === $hash ) {
+				return $order;
 			}
 		}
 
