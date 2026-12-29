@@ -56,13 +56,33 @@ Attach an outbound HTTP counter/guard (e.g., WordPress `pre_http_request` filter
 - **Log retrieval (`retrieve_logs`):**
   - Invalid/empty `integration_key` returns `[]` without leaking secrets or emitting PHP 8+ warnings when `live_private_key`/`sandbox_private_key` are unset.
 - **HPOS Scope Note:**
-  - The touched paths in `v2.1.1` (`WC_EBANX_Capture_Payment`, `WC_EBANX_Api_Controller::capture_payment`/`cancel_order`/`get_admin_order_url`, `WC_EBANX::ebanx_metabox_payment_link_save`) use WooCommerce order CRUD (`wc_get_order()`, `$order->get_meta()`, `$order->get_edit_order_url()`). Full plugin-wide HPOS compatibility (e.g., declaring `custom_order_tables` compatibility and migrating all remaining legacy `get_post_meta`/`update_post_meta` calls across other gateways) is **out of scope** for `v2.1.1`.
+  - The touched paths (`WC_EBANX_Capture_Payment`, `WC_EBANX_Api_Controller::capture_payment`/`cancel_order`/`order_received`/`get_admin_order_url`, `WC_EBANX::ebanx_metabox_payment_link_save`) use WooCommerce order CRUD (`wc_get_order()`, `$order->get_meta()`, `$order->get_edit_order_url()`), with legacy `get_post_meta()` fallback in `order_received` where `_ebanx_payment_hash` is still written to post meta. Full plugin-wide HPOS compatibility (e.g., declaring `custom_order_tables` compatibility and migrating all remaining legacy `get_post_meta`/`update_post_meta` calls across gateways) is **out of scope**.
 
-## 5. Evidence / Done Gate
+## 5. Voucher Endpoint (`order_received`) and Notice Output (`WC_EBANX_Notice`)
+
+- **Actual HTTP response headers (live WP/WooCommerce server, not mocks):**
+  - Hit `/?ebanx=order-received&hash=<hash>&order_key=<key>` over HTTP against the local WordPress/WooCommerce server and inspect actual response headers:
+    - `Cache-Control: private, no-store, no-cache, must-revalidate`
+    - `Pragma: no-cache`
+    - `Referrer-Policy: no-referrer`
+    - `X-Content-Type-Options: nosniff`
+    - `Content-Security-Policy` with `script-src 'none'; object-src 'none'; base-uri 'none'` and `frame-ancestors 'self'` (plus `home_url()` origin when split-origin).
+- **Seven Thank You voucher flows (parity check):**
+  - Seed disposable `on-hold` orders for all 7 cash gateways (`banking-ticket`, `oxxo`, `pagosnet`, `spei`, `pagoefectivo`, `baloto`, `efectivo`) with `_ebanx_payment_hash` and valid `order_key`.
+  - Render each Thank You page and voucher iframe in real WordPress/WooCommerce with mocked EBANX ticket HTML (containing styles, tables, inline base64 `data:image/...` barcode/QR, SVG barcode, PDF/print links, and hostile `<script>`/`onerror=`/`<meta http-equiv="refresh">`).
+  - Confirm voucher content, inline base64/SVG barcode/QR, PDF/print links, and iframe sizing render cleanly on desktop and mobile viewports (comparing before/after screenshots), while `<script>`, `onerror=`, and `http-equiv` are stripped.
+- **Authorization & storage matrix (zero EBANX calls on rejections):**
+  - Allowed (`200`): order owner, guest with matching `order_key`, and user with `manage_woocommerce`.
+  - Rejected with **0 outbound EBANX calls** and **no mutations**: malformed hash (`400`), unknown hash (`404`), anonymous without key (`403`), wrong customer without key (`403`), wrong or array `order_key` (`403`).
+  - Cover both same-origin (`site_url === home_url`) and split-origin (`site_url !== home_url`) storefronts, plus legacy `postmeta` storage (`_ebanx_payment_hash` stored only in postmeta).
+- **`WC_EBANX_Notice` output:**
+  - Confirm legitimate admin notices with links (`<a href="...">`) and existing view templates (`templates/views/html-notice-*.php`) render properly, while `<script>`/`onerror=` payloads are stripped, `../` view traversal is blocked, and `enqueue()` without a message throws `\Exception`.
+
+## 6. Evidence / Done Gate
 
 Before merging and releasing, record on the PR:
 
 1. Exact tested commit SHA and runtime/dependency versions (PHP, WordPress, WooCommerce, Node).
-2. Named test cases covering Sections 2–4 with explicit `PASS`/`FAIL` counts and **zero** PHP warnings, deprecations, or fatals in logs.
+2. Named test cases covering Sections 2–5 with explicit `PASS`/`FAIL` counts and **zero** PHP warnings, deprecations, or fatals in logs.
 3. Sanitized request/response fixtures (no live/sandbox keys, card numbers, or PII).
-4. Automated test results (PHPUnit / integration / JS unit suites) and sandbox E2E evidence.
+4. Automated test results (PHPUnit / integration / JS unit suites) and live local WP/WooCommerce verification evidence.

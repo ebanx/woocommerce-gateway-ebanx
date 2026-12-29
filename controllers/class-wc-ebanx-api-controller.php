@@ -188,9 +188,183 @@ class WC_EBANX_Api_Controller {
 	 * @return void
 	 */
 	public function order_received( $hash ) {
-		$ebanx = ( new WC_EBANX_Api( $this->config ) )->ebanx();
+		if ( ! is_string( $hash ) || 1 !== preg_match( '/^[a-fA-F0-9]{16,128}$/', trim( $hash ) ) ) {
+			wp_die( '', 400 );
+		}
 
-		echo $ebanx->getTicketHtml( $hash ); // phpcs:ignore WordPress.XSS.EscapeOutput
+		$hash  = trim( $hash );
+		$order = $this->find_order_by_payment_hash( $hash );
+
+		if ( ! $order instanceof WC_Order ) {
+			wp_die( '', 404 );
+		}
+
+		$current_user_id = (int) get_current_user_id();
+		$raw_order_key   = WC_EBANX_Request::read( 'order_key', '' );
+		$order_key       = is_string( $raw_order_key ) ? sanitize_text_field( wp_unslash( $raw_order_key ) ) : '';
+		$is_owner        = $current_user_id > 0 && (int) $order->get_user_id() === $current_user_id;
+		$has_valid_key   = '' !== $order_key && hash_equals( (string) $order->get_order_key(), $order_key );
+
+		if ( ! $is_owner && ! $has_valid_key && ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_die( '', 403 );
+		}
+
+		$ebanx       = ( new WC_EBANX_Api( $this->config ) )->ebanx();
+		$ticket_html = $ebanx->getTicketHtml( $hash );
+
+		if ( ! is_string( $ticket_html ) || '' === $ticket_html ) {
+			wp_die( '', 404 );
+		}
+
+		if ( ! headers_sent() ) {
+			$frame_ancestors = array( "'self'" );
+			if ( function_exists( 'home_url' ) ) {
+				$home_parts = function_exists( 'wp_parse_url' ) ? wp_parse_url( home_url() ) : parse_url( home_url() );
+				if ( is_array( $home_parts ) && ! empty( $home_parts['scheme'] ) && ! empty( $home_parts['host'] ) ) {
+					$home_origin = $home_parts['scheme'] . '://' . $home_parts['host'];
+					if ( ! empty( $home_parts['port'] ) ) {
+						$home_origin .= ':' . (int) $home_parts['port'];
+					}
+					$frame_ancestors[] = $home_origin;
+				}
+			}
+
+			header( 'Cache-Control: private, no-store, no-cache, must-revalidate' );
+			header( 'Pragma: no-cache' );
+			header( 'Referrer-Policy: no-referrer' );
+			header( 'X-Content-Type-Options: nosniff' );
+			header( "Content-Security-Policy: default-src 'self' https://print.ebanx.com https://sandbox.ebanx.com https://print.ebanxpay.com https://sandbox.ebanxpay.com data: 'unsafe-inline'; script-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors " . implode( ' ', $frame_ancestors ) );
+		}
+
+		$allowed_protocols = array_merge( wp_allowed_protocols(), array( 'data' ) );
+		echo wp_kses( $ticket_html, self::get_ticket_allowed_html(), $allowed_protocols );
+	}
+
+	/**
+	 * Resolves a WooCommerce order matching the given EBANX payment hash.
+	 *
+	 * @param string $hash
+	 *
+	 * @return WC_Order|null
+	 */
+	private function find_order_by_payment_hash( $hash ) {
+		$order_id = WC_EBANX_Helper::get_post_id_by_meta_key_and_value( '_ebanx_payment_hash', $hash );
+		if ( ! empty( $order_id ) ) {
+			$order = wc_get_order( absint( $order_id ) );
+			if ( $order instanceof WC_Order ) {
+				$order_hash = (string) $order->get_meta( '_ebanx_payment_hash', true );
+				$post_hash  = function_exists( 'get_post_meta' ) ? (string) get_post_meta( $order->get_id(), '_ebanx_payment_hash', true ) : '';
+				if ( $order_hash === $hash || $post_hash === $hash ) {
+					return $order;
+				}
+			}
+		}
+
+		if ( function_exists( 'wc_get_orders' ) ) {
+			$orders = wc_get_orders(
+				array(
+					'limit'      => 1,
+					'meta_query' => array(
+						array(
+							'key'     => '_ebanx_payment_hash',
+							'value'   => $hash,
+							'compare' => '=',
+						),
+					),
+				)
+			);
+			if ( is_array( $orders ) && ! empty( $orders ) && $orders[0] instanceof WC_Order
+				&& (string) $orders[0]->get_meta( '_ebanx_payment_hash', true ) === $hash
+			) {
+				return $orders[0];
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Allowed HTML tags and attributes for rendering EBANX voucher/ticket iframes.
+	 *
+	 * @return array
+	 */
+	private static function get_ticket_allowed_html() {
+		$allowed = wp_kses_allowed_html( 'post' );
+
+		$voucher_tags = array(
+			'html'     => array( 'lang' => true ),
+			'head'     => array(),
+			'meta'     => array(
+				'charset' => true,
+				'name'    => true,
+				'content' => true,
+			),
+			'title'    => array(),
+			'style'    => array(
+				'type'  => true,
+				'media' => true,
+			),
+			'link'     => array(
+				'rel'   => true,
+				'type'  => true,
+				'href'  => true,
+				'media' => true,
+			),
+			'body'     => array(
+				'class' => true,
+				'id'    => true,
+				'style' => true,
+			),
+			'svg'      => array(
+				'xmlns'   => true,
+				'width'   => true,
+				'height'  => true,
+				'viewbox' => true,
+				'class'   => true,
+				'style'   => true,
+			),
+			'g'        => array(
+				'fill'      => true,
+				'stroke'    => true,
+				'transform' => true,
+			),
+			'path'     => array(
+				'd'      => true,
+				'fill'   => true,
+				'stroke' => true,
+			),
+			'rect'     => array(
+				'x'      => true,
+				'y'      => true,
+				'width'  => true,
+				'height' => true,
+				'fill'   => true,
+			),
+			'line'     => array(
+				'x1'     => true,
+				'y1'     => true,
+				'x2'     => true,
+				'y2'     => true,
+				'stroke' => true,
+			),
+			'polygon'  => array(
+				'points' => true,
+				'fill'   => true,
+			),
+			'polyline' => array(
+				'points' => true,
+				'fill'   => true,
+				'stroke' => true,
+			),
+			'circle'   => array(
+				'cx'   => true,
+				'cy'   => true,
+				'r'    => true,
+				'fill' => true,
+			),
+		);
+
+		return array_merge( $allowed, $voucher_tags );
 	}
 
 	/**

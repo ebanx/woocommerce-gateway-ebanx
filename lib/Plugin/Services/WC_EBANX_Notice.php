@@ -60,38 +60,47 @@ class WC_EBANX_Notice {
 
 	public function enqueue() {
 		if ( isset( $this->view ) ) {
-			$view = $this->view;
+			$view = sanitize_file_name( (string) $this->view );
 			add_action(
 				'admin_notices', function () use ( $view ) {
-				include WC_EBANX_TEMPLATES_DIR . 'views/html-notice-' . $view . '.php';
-			}
+					$template_path = WC_EBANX_TEMPLATES_DIR . 'views/html-notice-' . $view . '.php';
+					if ( '' !== $view && file_exists( $template_path ) ) {
+						include $template_path;
+					}
+				}
 			);
 			$this->view = null;
 			return $this;
 		}
 		if ( is_null( $this->message ) ) {
-			throw new Exception( 'You need to specify a message' );
+			throw new \Exception( 'You need to specify a message' );
 		}
 		$type           = $this->type;
 		$message        = $this->message;
 		$is_dismissible = $this->is_dismissible;
 		add_action(
 			'admin_notices', function () use ( $type, $message, $is_dismissible ) {
-			$classes = "notice notice-{$type}";
-			if ( $is_dismissible ) {
-				$classes .= ' is-dismissible';
+				$classes = "notice notice-{$type}";
+				if ( $is_dismissible ) {
+					$classes .= ' is-dismissible';
+				}
+				printf(
+					'<div class="%s"><p>%s</p></div>',
+					esc_attr( $classes ),
+					wp_kses_post( (string) $message )
+				);
 			}
-			$notice = "<div class='$classes'><p>{$message}</p></div>";
-			echo $notice;
-		}
 		);
 		return $this;
 	}
 
 	public function display() {
 		if ( isset( $this->view ) ) {
-			$view = $this->view;
-			include WC_EBANX_TEMPLATES_DIR . 'views/html-notice-' . $view . '.php';
+			$view          = sanitize_file_name( (string) $this->view );
+			$template_path = WC_EBANX_TEMPLATES_DIR . 'views/html-notice-' . $view . '.php';
+			if ( '' !== $view && file_exists( $template_path ) ) {
+				include $template_path;
+			}
 			$this->view = null;
 			return $this;
 		}
@@ -105,8 +114,11 @@ class WC_EBANX_Notice {
 		if ( $is_dismissible ) {
 			$classes .= ' is-dismissible';
 		}
-		$notice = "<div class='$classes'><p>{$message}</p></div>";
-		echo $notice;
+		printf(
+			'<div class="%s"><p>%s</p></div>',
+			esc_attr( $classes ),
+			wp_kses_post( (string) $message )
+		);
 		return $this;
 	}
 }

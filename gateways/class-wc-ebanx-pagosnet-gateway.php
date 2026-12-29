@@ -109,7 +109,14 @@ class WC_EBANX_Pagosnet_Gateway extends WC_EBANX_New_Gateway {
 				'url_basic'      => $voucher_basic,
 				'url_pdf'        => $voucher_pdf,
 				'url_print'      => $voucher_print,
-				'url_iframe'     => get_site_url() . '/?ebanx=order-received&hash=' . $voucher_hash,
+				'url_iframe'     => add_query_arg(
+					array(
+						'ebanx'     => 'order-received',
+						'hash'      => $voucher_hash,
+						'order_key' => $order->get_order_key(),
+					),
+					get_site_url() . '/'
+				),
 				'customer_email' => $customer_email,
 				'customer_name'  => $customer_name,
 				'due_date'       => $voucher_duedate,
