@@ -14,10 +14,46 @@ DB_NAME="${EBANX_L3_DB_NAME:-ebanx_l3_test}"
 DB_USER="${EBANX_L3_DB_USER:-root}"
 DB_PASS="${EBANX_L3_DB_PASS:-root}"
 
-if ! [[ "${DB_NAME}" =~ ^[a-zA-Z0-9_]+$ ]]; then
-  echo "Invalid EBANX_L3_DB_NAME '${DB_NAME}': only ASCII letters, digits, and underscores are allowed." >&2
+if ! [[ "${DB_HOST}" == "127.0.0.1" || "${DB_HOST}" == "localhost" ]]; then
+  echo "Refusing destructive DB reset on non-local EBANX_L3_DB_HOST '${DB_HOST}': only 127.0.0.1 or localhost is permitted." >&2
   exit 1
 fi
+
+if ! [[ "${DB_NAME}" =~ ^ebanx_l3_[a-zA-Z0-9_]+$ ]]; then
+  echo "Refusing destructive DB reset on EBANX_L3_DB_NAME '${DB_NAME}': must match ^ebanx_l3_[a-zA-Z0-9_]+$." >&2
+  exit 1
+fi
+
+# Restrict WORKDIR to a dedicated disposable directory under /tmp/ebanx-l3-* (or TMPDIR/ebanx-l3-*).
+CANONICAL_WORKDIR="$(php -r '
+  $p = $argv[1];
+  if ($p === "" || $p[0] !== "/") { exit(1); }
+  $parts = array();
+  foreach (explode("/", $p) as $seg) {
+    if ($seg === "" || $seg === ".") { continue; }
+    if ($seg === "..") { exit(1); }
+    $parts[] = $seg;
+  }
+  echo "/" . implode("/", $parts);
+' "${WORKDIR}" 2>/dev/null || true)"
+
+TMP_BASE="${TMPDIR:-/tmp}"
+TMP_BASE="${TMP_BASE%/}"
+if [ -z "${CANONICAL_WORKDIR}" ] || ( ! [[ "${CANONICAL_WORKDIR}" =~ ^/tmp/ebanx-l3-[a-zA-Z0-9._-]+$ ]] && ! [[ "${CANONICAL_WORKDIR}" =~ ^${TMP_BASE}/ebanx-l3-[a-zA-Z0-9._-]+$ ]] ); then
+  echo "Refusing destructive reset on EBANX_L3_WORKDIR '${WORKDIR}': must be a dedicated directory matching /tmp/ebanx-l3-<slug> (no '..')." >&2
+  exit 1
+fi
+if [ -L "${CANONICAL_WORKDIR}" ]; then
+  echo "Refusing destructive reset on symlink EBANX_L3_WORKDIR '${CANONICAL_WORKDIR}'." >&2
+  exit 1
+fi
+if [ -d "${CANONICAL_WORKDIR}" ] && [ ! -f "${CANONICAL_WORKDIR}/.ebanx-l3-disposable-site" ]; then
+  if [ -n "$(ls -A "${CANONICAL_WORKDIR}" 2>/dev/null)" ] && ! grep -q "EBANX_L3_STUB_PORT" "${CANONICAL_WORKDIR}/wp-config.php" 2>/dev/null; then
+    echo "Refusing destructive reset on existing non-L3 directory '${CANONICAL_WORKDIR}' (missing .ebanx-l3-disposable-site marker)." >&2
+    exit 1
+  fi
+fi
+WORKDIR="${CANONICAL_WORKDIR}"
 
 WP_PORT="${EBANX_L3_WP_PORT:-18080}"
 STUB_PORT="${EBANX_L3_STUB_PORT:-18081}"
@@ -47,6 +83,7 @@ fi
 
 rm -rf "${WORKDIR}"
 mkdir -p "${WORKDIR}" "${STUB_STATE_DIR}"
+touch "${WORKDIR}/.ebanx-l3-disposable-site"
 
 tar -xzf "${WP_ARCHIVE}" -C "${WORKDIR}" --strip-components=1
 mkdir -p "${WORKDIR}/wp-content/plugins" "${WORKDIR}/wp-content/mu-plugins"
@@ -72,8 +109,8 @@ EBANX_L3_DB_PASS="${DB_PASS}" php -r '
     fwrite(STDERR, "MySQL connect failed: " . $mysqli->connect_error . "\n");
     exit(1);
   }
-  if (!preg_match("/^[a-zA-Z0-9_]+$/", $argv[4])) {
-    fwrite(STDERR, "Invalid database name\n");
+  if (!preg_match("/^ebanx_l3_[a-zA-Z0-9_]+$/", $argv[4])) {
+    fwrite(STDERR, "Invalid database name (must start with ebanx_l3_)\n");
     exit(1);
   }
   $db = $argv[4];

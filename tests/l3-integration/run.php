@@ -366,9 +366,10 @@ abstract class EBANX_L3_Test_Case {
 	}
 }
 
-$suite_files = glob( $repo_root . '/tests/l3-integration/suites/*Test.php' );
+$suites_dir  = getenv( 'EBANX_L3_SUITES_DIR' ) ?: ( $repo_root . '/tests/l3-integration/suites' );
+$suite_files = glob( rtrim( $suites_dir, '/' ) . '/*Test.php' );
 if ( ! is_array( $suite_files ) || empty( $suite_files ) ) {
-	fwrite( STDERR, "FAIL: No L3 integration test files discovered under tests/l3-integration/suites/*Test.php\n" );
+	fwrite( STDERR, "FAIL: No L3 integration test files discovered under {$suites_dir}/*Test.php\n" );
 	exit( 1 );
 }
 sort( $suite_files );
@@ -430,9 +431,18 @@ foreach ( $suite_files as $file ) {
 	}
 }
 
-$total = $passed + $failed + $skipped;
+$total       = $passed + $failed + $skipped;
+$allow_skips = '1' === (string) getenv( 'EBANX_L3_ALLOW_SKIPS' );
 if ( 0 === $total ) {
 	fwrite( STDERR, "FAIL: Zero L3 test methods executed (fail-closed)\n" );
+	exit( 1 );
+}
+if ( 0 === $passed || 0 === $assertions ) {
+	fwrite( STDERR, "FAIL: Zero passing L3 tests or zero assertions executed (passed={$passed}, skipped={$skipped}, assertions={$assertions}) (fail-closed)\n" );
+	exit( 1 );
+}
+if ( $skipped > 0 && ! $allow_skips ) {
+	fwrite( STDERR, "FAIL: Unexpected skipped L3 tests ({$skipped}) (fail-closed; set EBANX_L3_ALLOW_SKIPS=1 to allow)\n" );
 	exit( 1 );
 }
 
@@ -497,7 +507,7 @@ echo sprintf(
 	$duration
 );
 
-if ( $failed > 0 || count( $all_plugin_warnings ) > 0 || count( $wpdb_prepare_diw ) > 0 || count( $egress_violations ) > 0 ) {
+if ( $failed > 0 || 0 === $passed || 0 === $assertions || ( $skipped > 0 && ! $allow_skips ) || count( $all_plugin_warnings ) > 0 || count( $wpdb_prepare_diw ) > 0 || count( $egress_violations ) > 0 ) {
 	exit( 1 );
 }
 exit( 0 );
