@@ -198,8 +198,10 @@ class HttpEndpointsAndAuthTest extends EBANX_L3_Test_Case {
 		$guest = $this->httpRequest( 'GET', '/?ebanx=capture-payment&order_id=' . $order_id );
 		$this->assertSame( 302, $guest['status'] );
 		$this->assertZeroStubRequests( 'Guest capture-payment must make zero outbound calls' );
+		wp_cache_flush();
+		$this->assertSame( 'on-hold', wc_get_order( $order_id )->get_status(), 'Guest capture-payment must leave order on-hold' );
 
-		// 2. Subscriber with forged nonce -> redirected, 0 stub calls.
+		// 2. Subscriber with forged nonce -> redirected, 0 stub calls, status unchanged.
 		$sub_jar   = $this->loginAs( 'subscriber', 'ebanx-l3-sub-pass' );
 		$sub_user  = get_user_by( 'login', 'subscriber' );
 		$sub_nonce = $this->createHttpNonce( $sub_user->ID, $sub_jar, 'ebanx_capture_payment_' . $order_id );
@@ -210,8 +212,10 @@ class HttpEndpointsAndAuthTest extends EBANX_L3_Test_Case {
 		);
 		$this->assertSame( 302, $sub_res['status'] );
 		$this->assertZeroStubRequests( 'Subscriber without manage_woocommerce must make zero outbound calls' );
+		wp_cache_flush();
+		$this->assertSame( 'on-hold', wc_get_order( $order_id )->get_status(), 'Subscriber capture-payment must leave order on-hold' );
 
-		// 3. shop_manager with bad nonce -> redirected, 0 stub calls.
+		// 3. shop_manager with bad nonce -> redirected, 0 stub calls, status unchanged.
 		$mgr_jar = $this->loginAs( 'manager', 'ebanx-l3-manager-pass' );
 		$bad_res = $this->httpRequest(
 			'GET',
@@ -220,6 +224,8 @@ class HttpEndpointsAndAuthTest extends EBANX_L3_Test_Case {
 		);
 		$this->assertSame( 302, $bad_res['status'] );
 		$this->assertZeroStubRequests( 'Bad nonce capture-payment must make zero outbound calls' );
+		wp_cache_flush();
+		$this->assertSame( 'on-hold', wc_get_order( $order_id )->get_status(), 'Bad nonce capture-payment must leave order on-hold' );
 
 		// 4. shop_manager with valid nonce -> hits /ws/capture via loopback stub and updates order.
 		$mgr_user  = get_user_by( 'login', 'manager' );
@@ -275,8 +281,10 @@ class HttpEndpointsAndAuthTest extends EBANX_L3_Test_Case {
 		$guest = $this->httpRequest( 'GET', '/?ebanx=cancel-order&order_id=' . $order_id . '&user_id=' . $customer->ID );
 		$this->assertSame( 302, $guest['status'] );
 		$this->assertZeroStubRequests( 'Guest cancel-order must make zero outbound calls' );
+		wp_cache_flush();
+		$this->assertSame( 'on-hold', wc_get_order( $order_id )->get_status(), 'Guest cancel-order must leave order on-hold' );
 
-		// 2. Different logged-in user -> 302, 0 stub calls.
+		// 2. Different logged-in user -> 302, 0 stub calls, status still on-hold.
 		$sub_jar   = $this->loginAs( 'subscriber', 'ebanx-l3-sub-pass' );
 		$sub_user  = get_user_by( 'login', 'subscriber' );
 		$sub_nonce = $this->createHttpNonce( $sub_user->ID, $sub_jar, 'ebanx_cancel_order_' . $order_id );
@@ -287,6 +295,8 @@ class HttpEndpointsAndAuthTest extends EBANX_L3_Test_Case {
 		);
 		$this->assertSame( 302, $other['status'] );
 		$this->assertZeroStubRequests( 'Non-owner cancel-order must make zero outbound calls' );
+		wp_cache_flush();
+		$this->assertSame( 'on-hold', wc_get_order( $order_id )->get_status(), 'Non-owner cancel-order must leave order on-hold' );
 
 		// 3. Order owner with valid nonce -> calls /ws/cancel and marks order cancelled.
 		$cust_jar   = $this->loginAs( 'customer', 'ebanx-l3-customer-pass' );

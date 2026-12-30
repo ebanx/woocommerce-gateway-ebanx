@@ -38,32 +38,47 @@ class PaymentByLinkAndRefundsTest extends EBANX_L3_Test_Case {
 	}
 
 	public function testPaymentByLinkAuthRejectionProducesZeroEgressAndZeroMutations() {
-		$order    = $this->createBillableOrder();
+		$order = $this->createBillableOrder();
+		$order->set_status( 'pending' );
+		$order->update_meta_data( '_ebanx_instalments', '3' );
+		$order->save();
 		$order_id = $order->get_id();
 		$sub      = get_user_by( 'login', 'subscriber' );
 		$mgr      = get_user_by( 'login', 'manager' );
 
-		// 1. Subscriber cannot edit order -> 0 stub calls, 0 meta writes.
+		// 1. Subscriber cannot edit order -> 0 stub calls, 0 status/meta writes.
 		wp_set_current_user( $sub->ID );
 		$this->assertFalse( WC_EBANX_Payment_By_Link::can_edit_order( $order ), 'Subscriber must fail can_edit_order()' );
 
 		$_POST['create_ebanx_payment_link'] = __( 'Create EBANX Payment Link', 'woocommerce-gateway-ebanx' );
+		$_POST['ebanx_instalments']         = '6';
 		$_POST['woocommerce_meta_nonce']    = wp_create_nonce( 'woocommerce_save_data' );
 		$_REQUEST                           = $_POST;
 
 		do_action( 'woocommerce_process_shop_order_meta', $order_id, $order );
 		$this->assertZeroStubRequests( 'Unauthorized subscriber must not call /ws/request' );
+		wp_cache_flush();
+		$reloaded = wc_get_order( $order_id );
+		$this->assertSame( 'pending', $reloaded->get_status(), 'Unauthorized subscriber must not mutate order status' );
+		$this->assertSame( '3', (string) \EBANX\Plugin\Services\WC_EBANX_Helper::get_order_meta( $order_id, '_ebanx_instalments', true ), 'Unauthorized subscriber must not overwrite _ebanx_instalments' );
+		$this->assertSame( '', (string) \EBANX\Plugin\Services\WC_EBANX_Helper::get_order_meta( $order_id, '_ebanx_payment_hash', true ) );
 		$this->assertSame( '', (string) \EBANX\Plugin\Services\WC_EBANX_Helper::get_order_meta( $order_id, '_ebanx_checkout_url', true ) );
 
-		// 2. shop_manager with invalid nonce -> 0 stub calls, 0 meta writes.
+		// 2. shop_manager with invalid nonce -> 0 stub calls, 0 status/meta writes.
 		wp_set_current_user( $mgr->ID );
 		$this->assertTrue( WC_EBANX_Payment_By_Link::can_edit_order( $order ), 'shop_manager must pass can_edit_order()' );
 
+		$_POST['ebanx_instalments']      = '9';
 		$_POST['woocommerce_meta_nonce'] = 'invalid_nonce';
 		$_REQUEST                        = $_POST;
 
 		do_action( 'woocommerce_process_shop_order_meta', $order_id, $order );
 		$this->assertZeroStubRequests( 'Invalid nonce must not call /ws/request' );
+		wp_cache_flush();
+		$reloaded = wc_get_order( $order_id );
+		$this->assertSame( 'pending', $reloaded->get_status(), 'Invalid nonce must not mutate order status' );
+		$this->assertSame( '3', (string) \EBANX\Plugin\Services\WC_EBANX_Helper::get_order_meta( $order_id, '_ebanx_instalments', true ), 'Invalid nonce must not overwrite _ebanx_instalments' );
+		$this->assertSame( '', (string) \EBANX\Plugin\Services\WC_EBANX_Helper::get_order_meta( $order_id, '_ebanx_payment_hash', true ) );
 		$this->assertSame( '', (string) \EBANX\Plugin\Services\WC_EBANX_Helper::get_order_meta( $order_id, '_ebanx_checkout_url', true ) );
 
 		$order->delete( true );
