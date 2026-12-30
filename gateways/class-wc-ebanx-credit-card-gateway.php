@@ -120,7 +120,6 @@ abstract class WC_EBANX_Credit_Card_Gateway extends WC_EBANX_New_Gateway {
 			);
 
 			if ( 'ERROR' == $response['status'] ) {
-				$order->payment_complete();
 				$order->update_status( 'failed' );
 				WC_EBANX::log( $response['status_message'] );
 			} elseif ( 'SUCCESS' == $response['status'] ) {
