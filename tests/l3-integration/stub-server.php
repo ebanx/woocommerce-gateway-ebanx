@@ -145,12 +145,17 @@ if ( '/ws/direct' === $path ) {
 		'voucher_url'           => $print_url,
 		'pix_url'               => $print_url,
 		'pix_qr_code'           => '00020126580014br.gov.bcb.pix0136l3-stub-qr-code',
+		'pix'                   => array(
+			'qr_code_value' => '00020126580014br.gov.bcb.pix0136l3-stub-qr-code',
+			'qr_code_image' => 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+		),
 	);
 
 	echo json_encode(
 		array(
-			'status'  => 'SUCCESS',
-			'payment' => $payment,
+			'status'       => 'SUCCESS',
+			'redirect_url' => $print_url,
+			'payment'      => $payment,
 		)
 	);
 	return true;

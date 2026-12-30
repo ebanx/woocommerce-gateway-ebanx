@@ -163,6 +163,7 @@ update_option(
 		'one_click'                          => 'yes',
 		'capture_enabled'                    => 'yes',
 		'manual_review_enabled'              => 'no',
+		'require_documents'                  => 'no',
 		'show_local_amount'                  => 'yes',
 		'debug_enabled'                      => 'yes',
 		'brazil_taxes_options'               => array( 'cpf', 'cnpj' ),
