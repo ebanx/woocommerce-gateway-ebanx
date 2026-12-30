@@ -1,0 +1,14 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /tests
+    schedule:
+      interval: weekly
+    # This workspace currently receives security updates only.
+    # Group those into one reviewable lockfile update, without adding version-update PR noise.
+    open-pull-requests-limit: 0
+    groups:
+      test-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
