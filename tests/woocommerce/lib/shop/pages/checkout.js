@@ -1,5 +1,6 @@
+/* global Cypress */
+
 import * as R from 'ramda';
-import { pay } from '../../../../defaults';
 import { CHECKOUT_SCHEMA } from '../../schemas/checkout';
 import { waitUrlHas, validateSchema } from '../../../../utils';
 
@@ -31,7 +32,7 @@ const fillDebitCardNumber = Symbol('fillDebitCardNumber');
 const fillCreditCardNumber = Symbol('fillCreditCardNumber');
 const fillCreditCardExpiryDate = Symbol('fillCreditCardExpiryDate');
 const fillDebitCardExpiryDate = Symbol('fillDebitCardExpiryDate');
-const simulatorUrl = `${pay.api.url}/simulator/confirm`;
+const simulatorUrl = () => `${Cypress.expose('DEMO_PAY_API_URL')}/simulator/confirm`;
 
 export default class Checkout {
   constructor(cy) {
@@ -48,7 +49,7 @@ export default class Checkout {
           .type(data[property])
           .should('have.value', data[property]);
       },
-      R.always(null)
+      R.always(null),
     )(data);
   }
 
@@ -87,7 +88,7 @@ export default class Checkout {
           .get(elm.eft)
           .should('have.value', data.paymentType.id);
       },
-      R.always(null)
+      R.always(null),
     )(data);
   }
 
@@ -115,14 +116,14 @@ export default class Checkout {
       R.propSatisfies((x) => (x !== undefined), elm.propertyId), (data) => {
         this[selectInCombobox](elm.field, data[elm.property], data[elm.propertyId]);
       },
-      R.always(null)
+      R.always(null),
     )(data);
 
     R.ifElse(
       R.propSatisfies((x) => (x === undefined), elm.propertyId), (data) => {
         this[fillInput](data, elm.property, elm.field);
       },
-      R.always(null)
+      R.always(null),
     )(data);
   }
 
@@ -159,7 +160,7 @@ export default class Checkout {
         this[checkCreateAccount]();
         this[fillInput](data, doc.property, doc.elm);
       },
-      R.always(null)
+      R.always(null),
     )(data);
   }
 
@@ -181,7 +182,7 @@ export default class Checkout {
 
         this[waitOverlay]();
       },
-      R.always(null)
+      R.always(null),
     )(data);
   }
 
@@ -198,7 +199,7 @@ export default class Checkout {
           .should('be.visible')
           .type(data[cN.property]);
       },
-      R.always(null)
+      R.always(null),
     )(data);
   }
 
@@ -215,7 +216,7 @@ export default class Checkout {
           .should('be.visible')
           .type(data[cN.property]);
       },
-      R.always(null)
+      R.always(null),
     )(data);
   }
 
@@ -232,7 +233,7 @@ export default class Checkout {
           .should('be.visible')
           .type(data[cE.property]);
       },
-      R.always(null)
+      R.always(null),
     )(data);
   }
 
@@ -249,7 +250,7 @@ export default class Checkout {
           .should('be.visible')
           .type(data[cE.property]);
       },
-      R.always(null)
+      R.always(null),
     )(data);
   }
 
@@ -266,7 +267,7 @@ export default class Checkout {
           .should('be.visible')
           .type(data[cN.property]);
       },
-      R.always(null)
+      R.always(null),
     )(data);
   }
 
@@ -283,7 +284,7 @@ export default class Checkout {
           .should('be.visible')
           .type(data[cN.property]);
       },
-      R.always(null)
+      R.always(null),
     )(data);
   }
 
@@ -300,7 +301,7 @@ export default class Checkout {
           .should('be.visible')
           .type(data[cE.property]);
       },
-      R.always(null)
+      R.always(null),
     )(data);
   }
 
@@ -317,7 +318,7 @@ export default class Checkout {
           .should('be.visible')
           .type(data[cE.property]);
       },
-      R.always(null)
+      R.always(null),
     )(data);
   }
 
@@ -332,7 +333,7 @@ export default class Checkout {
       R.propSatisfies((x) => (x !== undefined), cT.property), (data) => {
         this[selectInCombobox](cT.elm, data[cT.property], data[cT.propertyId]);
       },
-      R.always(null)
+      R.always(null),
     )(data);
   }
 
@@ -369,7 +370,7 @@ export default class Checkout {
           .get(pM.elm(data[pM.property], data.countryId.toLowerCase()))
           .click({ force: true });
       },
-      R.always(null)
+      R.always(null),
     )(data);
   }
 
@@ -447,7 +448,7 @@ export default class Checkout {
 
       // TODO: Move to another place (something like: `pay/pages/simulator`)
 
-      waitUrlHas(simulatorUrl);
+      waitUrlHas(simulatorUrl());
     });
   }
 
@@ -459,7 +460,7 @@ export default class Checkout {
 
       // TODO: Move to another place (something like: `pay/pages/simulator`)
 
-      waitUrlHas(simulatorUrl);
+      waitUrlHas(simulatorUrl());
     });
   }
 
@@ -507,8 +508,8 @@ export default class Checkout {
     validateSchema(CHECKOUT_SCHEMA[data.countryId.toLowerCase()].creditcard(), data, () => {
       const instalmentsBR = {
         elm: 'select[name="ebanx-credit-card-installments"]',
-        content: data.instalments + 'x',
-        value: data.instalments
+        content: `${data.instalments  }x`,
+        value: data.instalments,
       };
       this[fillBilling](data);
       this[fillCreditCardName](data.card);
@@ -528,7 +529,7 @@ export default class Checkout {
       this[choosePaymentType]('#ebanx-tef-payment', data.paymentType);
       this[placeOrder]();
 
-      waitUrlHas(`${pay.api.newUrl}/directtefredirect`);
+      waitUrlHas(`${Cypress.expose('DEMO_PAY_API_URL')}/directtefredirect`);
     });
   }
 
@@ -537,7 +538,7 @@ export default class Checkout {
       this[fillBilling](data);
       this[placeOrder]();
 
-      waitUrlHas(simulatorUrl);
+      waitUrlHas(simulatorUrl());
     });
   }
 
@@ -546,7 +547,7 @@ export default class Checkout {
       this[fillBilling](data);
       this[placeOrder]();
 
-      waitUrlHas(simulatorUrl);
+      waitUrlHas(simulatorUrl());
     });
   }
 
@@ -555,7 +556,7 @@ export default class Checkout {
       this[fillBilling](data);
       this[placeOrder]();
 
-      waitUrlHas(simulatorUrl);
+      waitUrlHas(simulatorUrl());
     });
   }
 
@@ -564,7 +565,7 @@ export default class Checkout {
       this[fillBilling](data);
       this[placeOrder]();
 
-      waitUrlHas(simulatorUrl);
+      waitUrlHas(simulatorUrl());
     });
   }
 

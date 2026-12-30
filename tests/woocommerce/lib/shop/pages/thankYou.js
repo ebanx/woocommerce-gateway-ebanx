@@ -102,8 +102,8 @@ export default class ThankYou {
 
   stillOnPagosnet() {
     this.cy
-        .get('#pagosnet_pending', { timeout: 15000 })
-        .should('be.visible');
+      .get('#pagosnet_pending', { timeout: 15000 })
+      .should('be.visible');
   }
 
   stillOnOxxo() {

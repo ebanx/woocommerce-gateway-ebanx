@@ -1,4 +1,3 @@
-/* global Cypress */
 import Order from './pages/order';
 import Login from './pages/login';
 import Capture from './pages/capture';

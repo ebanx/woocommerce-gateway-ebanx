@@ -1,27 +1,11 @@
-#!/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 
-[[ $TRAVIS_COMMIT_MESSAGE =~ ^(\[tests skip\]) ]] && echo "TESTS SKIP" && exit 0;
+cd "$(dirname "$0")/.."
+: "${TEST_COUNTRY:?Set TEST_COUNTRY to a legacy country spec name}"
+case "$TEST_COUNTRY" in
+  argentina|bolivia|brazil|chile|colombia|ecuador|mexico|peru) ;;
+  *) echo "Unknown country spec: $TEST_COUNTRY" >&2; exit 1 ;;
+esac
 
-setup_test() {
-  echo setup_test
-  cd $TRAVIS_BUILD_DIR/tests
-  npm ci
-}
-
-run_tests() {
-  echo run_tests
-  setup_test
-  cd $TRAVIS_BUILD_DIR/tests
-  npx cypress run --config video=false --project ./woocommerce -s woocommerce/cypress/integration/shop/$TEST_COUNTRY.js
-}
-
-setup_docker() {
-  echo setup_docker
-  sudo service mysql stop
-  cd $TRAVIS_BUILD_DIR
-  docker-compose up -d
-}
-
-# setup_docker
-#
-# while ! curl -s http://localhost > /dev/null; do echo waiting for woocommerce-container; sleep 10; done; run_tests
+npm run test:woocommerce:no-video -- --spec "woocommerce/cypress/integration/shop/$TEST_COUNTRY.js"

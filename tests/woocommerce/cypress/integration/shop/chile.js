@@ -1,35 +1,33 @@
 /* global Cypress, it, describe, before, context, cy */
 
 import * as R from 'ramda';
-import Faker from 'faker';
+import { fakerES as faker } from '@faker-js/faker';
 import defaults from '../../../../defaults';
 import { assertUrlStatus } from '../../../../utils';
 import Woocommerce from '../../../lib/operator';
 
-Faker.locale = 'es';
-
 const mock = (data) => (R.merge(
   data,
   {
-    firstName: Faker.name.firstName(),
-    lastName: Faker.name.lastName(),
-    address: Faker.address.streetName(),
-    city: Faker.address.city(),
-    state: Faker.address.state(),
-    zipcode: Faker.address.zipCode(),
+    firstName: faker.person.firstName(),
+    lastName: faker.person.lastName(),
+    address: faker.location.street(),
+    city: faker.location.city(),
+    state: faker.location.state(),
+    zipcode: faker.location.zipCode(),
     document: '123456789',
-    phone: Faker.phone.phoneNumberFormat(2),
-    email: Faker.internet.email(),
+    phone: faker.phone.number({ style: 'national' }),
+    email: faker.internet.email({ provider: 'example.test' }),
     country: 'Chile',
     countryId: 'CL',
-  }
+  },
 ));
 
 let woocommerce;
 
 describe('Woocommerce', () => {
   before(() => {
-    assertUrlStatus(Cypress.env('DEMO_URL'));
+    assertUrlStatus(Cypress.expose('DEMO_URL'));
 
     woocommerce = new Woocommerce(cy);
   });
@@ -40,7 +38,7 @@ describe('Woocommerce', () => {
         woocommerce.buyWonderWomansPurseWithSencillitoToPersonal(mock(
           {
             paymentMethod: defaults.pay.api.DEFAULT_VALUES.paymentMethods.cl.sencillito.id,
-          }
+          },
         ));
       });
     });
@@ -50,7 +48,7 @@ describe('Woocommerce', () => {
         woocommerce.buyWonderWomansPurseWithServiPagToPersonal(mock(
           {
             paymentMethod: defaults.pay.api.DEFAULT_VALUES.paymentMethods.cl.servipag.id,
-          }
+          },
         ));
       });
     });
@@ -60,7 +58,7 @@ describe('Woocommerce', () => {
         woocommerce.buyWonderWomansPurseWithWebpayToPersonal(mock(
           {
             paymentMethod: defaults.pay.api.DEFAULT_VALUES.paymentMethods.cl.webpay.id,
-          }
+          },
         ));
       });
     });
@@ -70,7 +68,7 @@ describe('Woocommerce', () => {
         woocommerce.buyWonderWomansPurseWithMulticajaToPersonal(mock(
           {
             paymentMethod: defaults.pay.api.DEFAULT_VALUES.paymentMethods.cl.multicaja.id,
-          }
+          },
         ));
       });
     });

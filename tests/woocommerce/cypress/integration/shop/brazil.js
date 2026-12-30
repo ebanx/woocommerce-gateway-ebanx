@@ -1,31 +1,30 @@
 /* global Cypress, it, describe, before, context, cy */
 
 import * as R from 'ramda';
-import Faker from 'faker';
+import { fakerPT_BR as faker } from '@faker-js/faker';
 import defaults from '../../../../defaults';
+import { futureExpiryDate } from '../../../lib/test-card';
 import { assertUrlStatus, wrapOrderAssertations } from '../../../../utils';
 import Woocommerce from '../../../lib/operator';
 import Pay from '../../../../pay/lib/operator';
 import Admin from '../../../lib/admin/operator';
 
-Faker.locale = 'pt_BR';
-
 const mock = (data) => (R.merge(
   data,
   {
-    firstName: Faker.name.firstName(),
-    lastName: Faker.name.lastName(),
-    address: Faker.address.streetName(),
-    city: Faker.address.city(),
+    firstName: faker.person.firstName(),
+    lastName: faker.person.lastName(),
+    address: faker.location.street(),
+    city: faker.location.city(),
     state: 'Bahia',
     stateId: 'BA',
     country: 'Brazil',
     countryId: 'BR',
     zipcode: '80230180',
-    phone: Faker.phone.phoneNumberFormat(2),
-    email: Faker.internet.email(),
+    phone: faker.phone.number({ style: 'national' }),
+    email: faker.internet.email({ provider: 'example.test' }),
     document: '278.517.215-98',
-  }
+  },
 ));
 
 let pay;
@@ -34,7 +33,7 @@ let woocommerce;
 
 describe('Woocommerce', () => {
   before(() => {
-    assertUrlStatus(Cypress.env('DEMO_URL'));
+    assertUrlStatus(Cypress.expose('DEMO_URL'));
 
     pay = new Pay(cy);
     admin = new Admin(cy);
@@ -48,7 +47,7 @@ describe('Woocommerce', () => {
         woocommerce.buyWonderWomansPurseWithBoletoToPersonal(mock(
           {
             paymentMethod: defaults.pay.api.DEFAULT_VALUES.paymentMethods.br.boleto.id,
-          }
+          },
         ), (resp) => {
           woocommerce.cancelPayment(resp.orderNumber);
 
@@ -65,7 +64,7 @@ describe('Woocommerce', () => {
         woocommerce.buyWonderWomansPurseWithBankTransferToPersonal(mock(
           {
             paymentMethod: defaults.pay.api.DEFAULT_VALUES.paymentMethods.br.banktransfer.id,
-          }
+          },
         ), (resp) => {
           woocommerce.cancelPayment(resp.orderNumber);
 
@@ -83,17 +82,17 @@ describe('Woocommerce', () => {
           instalments: '3',
           card: {
             number: defaults._globals.cardsWhitelist.visa,
-            expiryDate: '12/22',
+            expiryDate: futureExpiryDate(),
             cvv: '123',
           },
-          password: Faker.internet.password(),
+          password: faker.internet.password(),
         };
 
         woocommerce
           .buyWonderWomansPurseWithCreditCardToPersonal(mock(mockData), (resp) => {
-            pay.queryPayment(resp.hash, Cypress.env('DEMO_INTEGRATION_KEY'), (payment) => {
+            pay.queryPayment(resp.hash, (payment) => {
               const checkoutPayment = Pay.paymentData({
-                amount_ext: (Cypress.env('JEANS_PRICE') + Cypress.env('DEMO_INTEREST_RATE')).toFixed(2),
+                amount_ext: (Cypress.expose('JEANS_PRICE') + Cypress.expose('DEMO_INTEREST_RATE')).toFixed(2),
                 payment_type_code: 'visa',
                 instalments: '3',
                 status: 'CO',
@@ -118,16 +117,16 @@ describe('Woocommerce', () => {
           instalments: '1',
           card: {
             number: defaults._globals.cardsWhitelist.visa,
-            expiryDate: '12/22',
+            expiryDate: futureExpiryDate(),
             cvv: '123',
           },
         };
 
         woocommerce
           .buyWonderWomansPurseWithCreditCardToPersonal(mock(mockData), (resp) => {
-            pay.queryPayment(resp.hash, Cypress.env('DEMO_INTEGRATION_KEY'), (payment) => {
+            pay.queryPayment(resp.hash, (payment) => {
               const checkoutPayment = Pay.paymentData({
-                amount_ext: (Cypress.env('JEANS_PRICE')).toFixed(2),
+                amount_ext: (Cypress.expose('JEANS_PRICE')).toFixed(2),
                 payment_type_code: 'visa',
                 instalments: '1',
                 status: 'PE',
@@ -152,7 +151,7 @@ describe('Woocommerce', () => {
           {
             paymentMethod: defaults.pay.api.DEFAULT_VALUES.paymentMethods.br.tef.id,
             paymentType: defaults.pay.api.DEFAULT_VALUES.paymentMethods.br.tef.types.itau.label,
-          }
+          },
         ));
       });
     });

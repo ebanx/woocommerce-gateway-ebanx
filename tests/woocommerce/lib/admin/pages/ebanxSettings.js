@@ -21,7 +21,7 @@ export default class EbanxSettings {
 
   visit() {
     this.cy
-      .visit(`${Cypress.env('DEMO_URL')}/wp-admin/admin.php?page=wc-settings&tab=checkout&section=ebanx-global`);
+      .visit(`${Cypress.expose('DEMO_URL')}/wp-admin/admin.php?page=wc-settings&tab=checkout&section=ebanx-global`);
 
     return this;
   }

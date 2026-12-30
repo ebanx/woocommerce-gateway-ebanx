@@ -40,7 +40,7 @@ export default class Order {
       .click()
       .get('#refund_amount')
       .should('be.visible')
-      .type(Cypress.env('JEANS_PRICE'))
+      .type(String(Cypress.expose('JEANS_PRICE')))
       .get('.button.button-primary.do-api-refund', { timeout: 5000 })
       .should('be.visible')
       .click()
@@ -53,6 +53,6 @@ export default class Order {
 
   [visit](orderNumber) {
     this.cy
-      .visit(`${Cypress.env('DEMO_URL')}/wp-admin/post.php?post=${orderNumber}&action=edit`);
+      .visit(`${Cypress.expose('DEMO_URL')}/wp-admin/post.php?post=${orderNumber}&action=edit`);
   }
 }

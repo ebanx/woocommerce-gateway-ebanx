@@ -1,20 +1,19 @@
-/* global Cypress, it, describe, before, context, cy, expect */
+/* global Cypress, it, describe, before, context, cy */
 
-import Faker from 'faker';
+import { fakerPT_BR as faker } from '@faker-js/faker';
 
 import defaults from '../../../../defaults';
+import { futureExpiryDate } from '../../../lib/test-card';
 import Woocommerce from '../../../lib/operator';
 import Admin from '../../../lib/admin/operator';
 import { assertUrlStatus } from '../../../../utils';
-
-Faker.locale = 'pt_BR';
 
 let woocommerce;
 let admin;
 
 describe('Woocommerce', () => {
   before(() => {
-    assertUrlStatus(Cypress.env('DEMO_URL'));
+    assertUrlStatus(Cypress.expose('DEMO_URL'));
 
     woocommerce = new Woocommerce(cy);
     admin = new Admin(cy);
@@ -25,23 +24,23 @@ describe('Woocommerce', () => {
       context('Request', () => {
         it('can request refund to brazil payment', () => {
           const checkoutData = {
-            firstName: Faker.name.firstName(),
-            lastName: Faker.name.lastName(),
-            address: Faker.address.streetName(),
-            city: Faker.address.city(),
+            firstName: faker.person.firstName(),
+            lastName: faker.person.lastName(),
+            address: faker.location.street(),
+            city: faker.location.city(),
             state: 'Bahia',
             stateId: 'BA',
             country: 'Brazil',
             countryId: 'BR',
             zipcode: '80230180',
-            phone: Faker.phone.phoneNumberFormat(2),
-            email: Faker.internet.email(),
+            phone: faker.phone.number({ style: 'national' }),
+            email: faker.internet.email({ provider: 'example.test' }),
             document: '278.517.215-98',
             paymentMethod: defaults.pay.api.DEFAULT_VALUES.paymentMethods.br.creditcard.id,
             instalments: '1',
             card: {
               number: defaults._globals.cardsWhitelist.visa,
-              expiryDate: '12/22',
+              expiryDate: futureExpiryDate(),
               cvv: '123',
             },
           };

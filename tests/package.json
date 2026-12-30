@@ -8,8 +8,8 @@
     "url": "git://github.com/ebanx/woocommerce-gateway-ebanx.git"
   },
   "engines": {
-    "npm": ">=6",
-    "node": ">=10"
+    "node": "^24.22.1",
+    "npm": ">=11.19.1"
   },
   "license": "Apache-2.0",
   "scripts": {
@@ -18,22 +18,24 @@
     "cypress:open": "cypress open --project ./woocommerce",
     "test:woocommerce:no-video": "cypress run --config video=false --project ./woocommerce",
     "lint": "npm run lint:js",
-    "lint:eslint": "eslint --ignore-path .gitignore",
-    "lint:js": "npm run lint:eslint -- . ",
-    "lint:staged": "lint-staged"
+    "lint:eslint": "eslint",
+    "lint:js": "npm run lint:eslint -- \"**/*.js\"",
+    "lint:staged": "lint-staged",
+    "cypress:install": "cypress install",
+    "cypress:verify": "cypress verify"
   },
   "lint-staged": {
-    "*.js": "lint:eslint"
+    "*.js": "eslint"
   },
-  "pre-commit": "lint:staged",
-  "dependencies": {
-    "cypress": "^3.4.1",
-    "eslint": "^5.14.0",
-    "faker": "git://github.com/marak/Faker.js",
-    "joi": "^14.3.1",
-    "lint-staged": "^8.1.4",
-    "npm": "^6.10.3",
-    "pre-commit": "^1.2.2",
-    "ramda": "^0.26.1"
-  }
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@faker-js/faker": "10.6.0",
+    "cypress": "16.7.0",
+    "eslint": "10.17.0",
+    "globals": "17.15.1",
+    "joi": "17.13.9",
+    "lint-staged": "17.7.1",
+    "ramda": "0.26.1"
+  },
+  "type": "module"
 }

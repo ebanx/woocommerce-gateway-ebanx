@@ -92,7 +92,7 @@ export default class Woocommerce {
 
     this.pages.checkout.placeWithPagosnet(data, () => {
       this.pages.thankYou
-          .stillOnPagosnet();
+        .stillOnPagosnet();
     });
   }
 
@@ -198,7 +198,7 @@ export default class Woocommerce {
     });
   }
 
-  buyWonderWomansPurseWithBankTransferToPersonal(data, next) {
+  buyWonderWomansPurseWithBankTransferToPersonal(data) {
     this[buyWonderWomansPurse]();
 
     this.pages.checkout.placeWithBankTransfer(data, () => {
@@ -231,7 +231,7 @@ export default class Woocommerce {
           R.propSatisfies((x) => (x instanceof Function), 'next'), (data) => {
             data.next();
           },
-          R.always(null)
+          R.always(null),
         )({ next });
       });
   }

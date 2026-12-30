@@ -1,2 +1,5 @@
 cypress/videos
 cypress/screenshots/
+
+# Local disposable test configuration; never commit credentials.
+cypress.env.json

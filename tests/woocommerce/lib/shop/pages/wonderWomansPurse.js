@@ -55,7 +55,7 @@ export default class WonderWomansPurse {
           .type(data[property])
           .should('have.value', data[property]);
       },
-      R.always(null)
+      R.always(null),
     )(data);
   }
 
@@ -69,7 +69,7 @@ export default class WonderWomansPurse {
 
   visit() {
     this.cy
-      .visit(`${Cypress.env('DEMO_URL')}/jeans/`);
+      .visit(`${Cypress.expose('DEMO_URL')}/jeans/`);
 
     this[addToCart]();
 
