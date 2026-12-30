@@ -208,6 +208,12 @@ if ( '/ws/refund' === $path ) {
 	echo json_encode(
 		array(
 			'status'  => 'SUCCESS',
+			'refund'  => array(
+				'id'          => 9001,
+				'status'      => 'PE',
+				'amount_ext'  => $amount,
+				'description' => isset( $query['description'] ) ? (string) $query['description'] : 'L3 stub refund',
+			),
 			'payment' => array(
 				'hash'    => $hash,
 				'status'  => 'CO',
@@ -231,8 +237,10 @@ if ( '/ws/query' === $path ) {
 		array(
 			'status'  => 'SUCCESS',
 			'payment' => array(
-				'hash'   => $hash,
-				'status' => 'CO',
+				'hash'              => $hash,
+				'status'            => 'CO',
+				'payment_type_code' => 'boleto',
+				'boleto_url'        => $scheme_host . '/print/?hash=' . $hash,
 			),
 		)
 	);

@@ -162,6 +162,8 @@ update_option(
 		'save_card_data'                     => 'yes',
 		'one_click'                          => 'yes',
 		'capture_enabled'                    => 'yes',
+		'manual_review_enabled'              => 'no',
+		'show_local_amount'                  => 'yes',
 		'debug_enabled'                      => 'yes',
 		'brazil_taxes_options'               => array( 'cpf', 'cnpj' ),
 		'credit_card_instalments'            => '12',
