@@ -432,25 +432,39 @@ if ( ! class_exists( 'WC_EBANX' ) ) {
 		 * @return void
 		 */
 		public function my_account_template() {
-			if ( WC_EBANX_Request::has( 'credit-card-delete' )
-				&& is_account_page() ) {
-				// Find credit cards saved and delete the selected.
-				$cards = get_user_meta( get_current_user_id(), '_ebanx_credit_card_token', true );
+			$user_id = get_current_user_id();
+			if ( is_user_logged_in()
+				&& is_account_page()
+				&& isset( $_SERVER['REQUEST_METHOD'] )
+				&& 'POST' === strtoupper( $_SERVER['REQUEST_METHOD'] )
+				&& isset( $_POST['credit-card-delete'] )
+				&& is_array( $_POST['credit-card-delete'] )
+				&& isset( $_POST['ebanx_delete_cards_nonce'] )
+				&& is_string( $_POST['ebanx_delete_cards_nonce'] )
+				&& wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['ebanx_delete_cards_nonce'] ) ), 'ebanx_delete_saved_cards' ) ) {
+				$to_delete = array_map( 'sanitize_text_field', array_filter( wp_unslash( $_POST['credit-card-delete'] ), 'is_string' ) );
+				$cards     = get_user_meta( $user_id, '_ebanx_credit_card_token', true );
 
-				foreach ( $cards as $k => $cd ) {
-					if ( $cd && in_array( $cd->masked_number, WC_EBANX_Request::read( 'credit-card-delete' ) ) ) {
-						unset( $cards[ $k ] );
+				if ( is_array( $cards ) ) {
+					foreach ( $cards as $k => $cd ) {
+						if ( is_object( $cd ) && isset( $cd->masked_number ) && in_array( $cd->masked_number, $to_delete, true ) ) {
+							unset( $cards[ $k ] );
+						}
 					}
-				}
 
-				update_user_meta( get_current_user_id(), '_ebanx_credit_card_token', $cards );
+					update_user_meta( $user_id, '_ebanx_credit_card_token', $cards );
+				}
 			}
 
-			$cards = array_filter(
-				(array) get_user_meta( get_current_user_id(), '_ebanx_credit_card_token', true ), function ( $card ) {
-					return ! empty( $card->brand ) && ! empty( $card->token ) && ! empty( $card->masked_number ); // TODO: Implement token due date.
-				}
-			);
+			$raw_cards = get_user_meta( $user_id, '_ebanx_credit_card_token', true );
+			$cards     = is_array( $raw_cards )
+				? array_filter(
+					$raw_cards,
+					function ( $card ) {
+						return is_object( $card ) && ! empty( $card->brand ) && ! empty( $card->token ) && ! empty( $card->masked_number );
+					}
+				)
+				: array();
 
 			wc_get_template(
 				'my-account/ebanx-credit-cards.php',

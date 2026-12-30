@@ -117,13 +117,13 @@ class WC_EBANX_One_Click {
 	 * @return void
 	 */
 	public function one_click_handler() {
-		ob_start();
-
 		$raw_action = WC_EBANX_Request::has( 'ebanx-action' ) ? WC_EBANX_Request::read( 'ebanx-action' ) : '';
 		$raw_nonce  = WC_EBANX_Request::has( 'ebanx-nonce' ) ? WC_EBANX_Request::read( 'ebanx-nonce' ) : '';
 		$nonce      = is_string( $raw_nonce ) ? sanitize_text_field( wp_unslash( $raw_nonce ) ) : '';
 
 		if ( is_admin()
+			|| ! isset( $_SERVER['REQUEST_METHOD'] )
+			|| 'POST' !== strtoupper( $_SERVER['REQUEST_METHOD'] )
 			|| ! is_string( $raw_action )
 			|| '' === $nonce
 			|| ! WC_EBANX_Request::has( 'ebanx-product-id' )
@@ -136,9 +136,15 @@ class WC_EBANX_One_Click {
 			return;
 		}
 
+		$product_id     = WC_EBANX_Request::read( 'ebanx-product-id' );
+		$product_to_add = wc_get_product( $product_id );
+		if ( ! $product_to_add ) {
+			return;
+		}
+
+		ob_start();
+
 		try {
-			$product_id     = WC_EBANX_Request::read( 'ebanx-product-id' );
-			$product_to_add = get_product( $product_id );
 
 			$order_params = array(
 				'status'      => 'pending',
@@ -175,19 +181,21 @@ class WC_EBANX_One_Click {
 			$order->set_payment_method( $this->gateway );
 
 			$order->set_address( $user, 'billing' );
-			$order->set_shipping_total( WC()->cart->shipping_total );
-			$order->set_discount_total( WC()->cart->get_cart_discount_total() );
-			$order->set_discount_tax( WC()->cart->get_cart_discount_tax_total() );
-			$order->set_cart_tax( WC()->cart->tax_total );
-			$order->set_shipping_tax( WC()->cart->shipping_tax_total );
-			$order->set_total( WC()->cart->total );
+			if ( WC()->cart ) {
+				$order->set_shipping_total( WC()->cart->get_shipping_total() );
+				$order->set_discount_total( WC()->cart->get_cart_discount_total() );
+				$order->set_discount_tax( WC()->cart->get_cart_discount_tax_total() );
+				$order->set_cart_tax( WC()->cart->get_cart_contents_tax() );
+				$order->set_shipping_tax( WC()->cart->get_shipping_tax() );
+				$order->set_total( WC()->cart->get_total( 'edit' ) );
+			}
 			$order->save();
 
 			$order->calculate_totals();
 
 			$response = $this->gateway->process_payment( $order->get_id() );
 
-			if ( 'success' !== $response['result'] ) {
+			if ( ! is_array( $response ) || ! isset( $response['result'] ) || 'success' !== $response['result'] ) {
 				$message = __( 'EBANX: Unable to create the payment via one click.', 'woocommerce-gateway-ebanx' );
 
 				$order->add_order_note( $message );
@@ -220,14 +228,17 @@ class WC_EBANX_One_Click {
 	 * @return void
 	 */
 	public function restore_cart() {
-		// delete current cart.
+		if ( ! WC()->cart ) {
+			return;
+		}
+
 		WC()->cart->empty_cart( true );
 
-		// update user meta with saved persistent.
 		$saved_cart = get_user_meta( $this->user_id, '_ebanx_persistent_cart', true );
 
-		// then reload cart.
-		WC()->session->set( 'cart', $saved_cart );
+		if ( WC()->session ) {
+			WC()->session->set( 'cart', $saved_cart );
+		}
 		WC()->cart->get_cart_from_session();
 	}
 
@@ -291,23 +302,33 @@ class WC_EBANX_One_Click {
 	 * @return boolean If the user has all required data, return true
 	 */
 	protected function customer_has_ebanx_required_data() {
-		$card = current(
-			array_filter(
-				(array) array_filter( get_user_meta( $this->user_id, '_ebanx_credit_card_token', true ) ), function ( $card ) {
-					return WC_EBANX_Request::read( 'ebanx-one-click-token' ) == $card->token;
-				}
+		$saved_cards = get_user_meta( $this->user_id, '_ebanx_credit_card_token', true );
+		$req_token   = WC_EBANX_Request::read( 'ebanx-one-click-token', null );
+		$card        = is_string( $req_token ) && '' !== $req_token
+			? current(
+				array_filter(
+					is_array( $saved_cards ) ? array_filter( $saved_cards ) : array(),
+					function ( $card ) use ( $req_token ) {
+						return is_object( $card ) && isset( $card->token ) && is_string( $card->token ) && hash_equals( $card->token, $req_token );
+					}
+				)
 			)
-		);
+			: false;
 
-		$names = $this->gateway->names;
+		if ( ! $card ) {
+			return false;
+		}
+
+		$names   = $this->gateway->names;
+		$billing = $this->get_user_billing_address();
 
 		WC_EBANX_Request::set( 'ebanx_token', $card->token );
 		WC_EBANX_Request::set( 'ebanx_masked_card_number', $card->masked_number );
 		WC_EBANX_Request::set( 'ebanx_brand', $card->brand );
-		WC_EBANX_Request::set( 'ebanx_billing_cvv', WC_EBANX_Request::read( 'ebanx-one-click-cvv' ) );
+		WC_EBANX_Request::set( 'ebanx_billing_cvv', WC_EBANX_Request::read( 'ebanx-one-click-cvv', null ) );
 		WC_EBANX_Request::set( 'ebanx_is_one_click', true );
 		WC_EBANX_Request::set( 'ebanx-credit-card-installments', WC_EBANX_Request::read( 'ebanx-credit-card-installments', 1 ) );
-		WC_EBANX_Request::set( 'ebanx_billing_instalments', WC_EBANX_Request::read( 'ebanx-credit-card-installments' ) );
+		WC_EBANX_Request::set( 'ebanx_billing_instalments', WC_EBANX_Request::read( 'ebanx-credit-card-installments', 1 ) );
 
 		WC_EBANX_Request::set( $names['ebanx_billing_brazil_document'], get_user_meta( $this->user_id, '_ebanx_billing_brazil_document', true ) );
 
@@ -315,10 +336,10 @@ class WC_EBANX_One_Click {
 
 		WC_EBANX_Request::set( $names['ebanx_billing_argentina_document'], get_user_meta( $this->user_id, '_ebanx_billing_argentina_document', true ) );
 
-		WC_EBANX_Request::set( 'billing_postcode', $this->get_user_billing_address()['postcode'] );
-		WC_EBANX_Request::set( 'billing_address_1', $this->get_user_billing_address()['address_1'] );
-		WC_EBANX_Request::set( 'billing_city', $this->get_user_billing_address()['city'] );
-		WC_EBANX_Request::set( 'billing_state', $this->get_user_billing_address()['state'] );
+		WC_EBANX_Request::set( 'billing_postcode', isset( $billing['postcode'] ) ? $billing['postcode'] : '' );
+		WC_EBANX_Request::set( 'billing_address_1', isset( $billing['address_1'] ) ? $billing['address_1'] : '' );
+		WC_EBANX_Request::set( 'billing_city', isset( $billing['city'] ) ? $billing['city'] : '' );
+		WC_EBANX_Request::set( 'billing_state', isset( $billing['state'] ) ? $billing['state'] : '' );
 
 		return ! empty( WC_EBANX_Request::read( 'ebanx-one-click-token', null ) )
 			&& ! empty( WC_EBANX_Request::read( 'ebanx-credit-card-installments', null ) )
@@ -338,7 +359,7 @@ class WC_EBANX_One_Click {
 	 * @return boolean Returns if the customer has a minimal requirement
 	 */
 	public function customer_can() {
-		return ! is_user_logged_in() || ! get_user_meta( $this->user_id, '_billing_email', true ) && ! empty( $this->cards );
+		return is_user_logged_in() && ! empty( get_user_meta( $this->user_id, 'billing_email', true ) ) && ! empty( $this->cards );
 	}
 
 	/**
@@ -346,7 +367,7 @@ class WC_EBANX_One_Click {
 	 * @return bool
 	 */
 	public function should_show_button() {
-		return $this->cards
+		return $this->customer_can()
 			&& ( ! empty( get_user_meta( $this->user_id, '_ebanx_billing_brazil_document', true ) )
 			|| ! empty( get_user_meta( $this->user_id, '_ebanx_billing_colombia_document', true ) )
 			|| ! empty( get_user_meta( $this->user_id, '_ebanx_billing_argentina_document', true ) )
@@ -360,11 +381,15 @@ class WC_EBANX_One_Click {
 	 * @throws Exception Throws missing parameter message.
 	 */
 	public function print_button() {
-		if ( ! $this->user_country ) {
+		if ( ! $this->user_country || ! $this->should_show_button() ) {
 			return;
 		}
 
 		global $product;
+
+		if ( ! $product instanceof WC_Product ) {
+			return;
+		}
 
 		switch ( get_locale() ) {
 			case 'pt_BR':
@@ -390,19 +415,23 @@ class WC_EBANX_One_Click {
 		}
 
 		$country = $this->gateway->get_transaction_address( 'country' );
+		if ( ! isset( WC_EBANX_Constants::$local_currencies[ $country ] ) ) {
+			return;
+		}
 
-		$cart_total = $product->price;
+		$product_id = $product->get_id();
+		$cart_total = $product->get_price();
 
 		$ebanx             = new WC_EBANX_New_Gateway();
 		$currency          = WC_EBANX_Constants::$local_currencies[ $country ];
-		$currency_rate = round( floatval( $ebanx->get_local_currency_rate_for_site( $currency ) ), 2 );
+		$currency_rate     = round( floatval( $ebanx->get_local_currency_rate_for_site( $currency ) ), 2 );
 		$instalments_terms = $this->gateway->get_payment_terms( $country, $cart_total, $currency_rate );
 
 		$args = apply_filters(
 			'ebanx_template_args', array(
 				'cards'              => $this->cards,
 				'cart_total'         => $cart_total,
-				'product_id'         => $product->id,
+				'product_id'         => $product_id,
 				'installment_taxes'  => $this->instalment_rates,
 				'currency'           => $currency,
 				'currency_rate'      => $currency_rate,
@@ -411,7 +440,7 @@ class WC_EBANX_One_Click {
 				'instalments_terms'  => $instalments_terms,
 				'nonce'              => wp_create_nonce( self::CREATE_ORDER_ACTION ),
 				'action'             => self::CREATE_ORDER_ACTION,
-				'permalink'          => get_permalink( $product->id ),
+				'permalink'          => get_permalink( $product_id ),
 				'country'            => $country,
 				'should_show_button' => $this->should_show_button(),
 			)

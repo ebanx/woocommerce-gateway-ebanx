@@ -5,6 +5,7 @@
 	<p><?php esc_html_e( 'The following credit cards will be listed on the checkout page. To delete a credit card, just check it and submit.', 'woocommerce-gateway-ebanx' ); ?></p>
 
 	<form method="post" action="" class="ebanx-credit-cards-form">
+		<?php wp_nonce_field( 'ebanx_delete_saved_cards', 'ebanx_delete_cards_nonce' ); ?>
 		<div class="ebanx-credit-cards">
 			<?php foreach ( $cards as $card ) : ?>
 				<label class="ebanx-credit-card">
