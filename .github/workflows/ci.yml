@@ -73,13 +73,51 @@ jobs:
           echo "Commit: ${GITHUB_SHA}"
           node -v
 
-      # Scoped to `node --check` syntax validation (zero npm install / avoids legacy eslint@5.14.0
-      # in tests/package.json); ESLint modernization is deferred to the package/Cypress slice.
+      # Keep the minimum Node compatibility gate independent of the browser tooling.
       - name: L1 — JavaScript syntax check (assets/js)
         run: node tests/scripts/lint-js.mjs
 
       - name: L2 — JavaScript unit tests (node --test)
         run: node --test tests/js/*.test.mjs
+
+  test-toolchain:
+    name: Node 24.22.1 (Test dependency verification)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: tests
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24.22.1
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.1'
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+
+      - name: Record runtime metadata
+        run: |
+          node -v
+          npm -v
+
+      - name: Clean install of pinned test tooling
+        run: npm ci --ignore-scripts
+
+      - name: Lint browser test sources
+        run: npm run lint
+
+      - name: Verify checkout schema and toolchain contracts
+        run: npm run test:toolchain
+
+      - name: Install and verify the pinned Cypress binary
+        run: |
+          npm run cypress:install
+          npm run cypress:verify
+
+      - name: Run local Cypress compatibility smoke
+        run: npm run test:cypress:compatibility
 
   l3-integration:
     name: L3 ${{ matrix.name }} (PHP ${{ matrix.php }} / WP ${{ matrix.wp }} / WC ${{ matrix.wc }})
