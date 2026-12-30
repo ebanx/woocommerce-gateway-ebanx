@@ -12,11 +12,19 @@ npm ci --ignore-scripts
 npm run cypress:install
 npm run cypress:verify
 npm run lint
+npm run test:toolchain
+npm run test:cypress:compatibility
 ```
+
+The compatibility command uses an isolated loopback fixture and proves all 11 legacy
+spec files and their 33 scenarios register under Cypress 16. It also exercises
+the migrated Faker data, login and Pay request helpers through a local HTTP
+fixture, including positive and negative checkout schema cases. It is **not** full WordPress/Pay E2E coverage. The toolchain CI job runs this fixture in headless Chrome.
 
 Run `npm run lint:staged` locally before committing. npm comes from the pinned
 Node runtime; the old bundled npm and auto-installing pre-commit packages are
-not needed. Use `npm audit` to inspect the complete locked test dependency graph.
+not needed. CI independently runs lint and the dependency contract tests.
+Use `npm audit` to inspect the complete locked test dependency graph.
 
 Configure an independently provisioned, disposable WordPress/WooCommerce test
 site with a local Pay stub before running the legacy checkout and admin journeys.
