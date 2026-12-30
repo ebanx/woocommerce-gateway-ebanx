@@ -1,4 +1,4 @@
-import R from 'ramda';
+import * as R from 'ramda';
 import Cart from './shop/pages/cart';
 import OrderList from './shop/pages/orderList';
 import Checkout from './shop/pages/checkout';
