@@ -29,30 +29,54 @@ class CoreStorageAndBootstrapTest extends EBANX_L3_Test_Case {
 	}
 
 	public function testFailClosedEgressGuardBlocksExternalCurlAndWpHttp() {
-		$this->clearEgressViolations();
+		// Preserve any pre-existing violations from bootstrap or earlier tests.
+		$before_violations = $this->getEgressViolations();
+		$before_count      = count( $before_violations );
+
+		$curl_probe = 'https://l3-egress-self-test-curl.example.invalid/must-be-blocked';
+		$wp_probe   = 'https://l3-egress-self-test-wphttp.example.invalid/must-be-blocked';
 
 		// 1. Unmocked Benjamin ext-curl call to a non-EBANX external host must fail closed.
-		$engine = new \Ebanx\Benjamin\Services\Http\Engine();
+		$engine       = new \Ebanx\Benjamin\Services\Http\Engine();
 		$blocked_curl = false;
 		try {
-			$engine->get( 'https://example.com/must-be-blocked' );
+			$engine->get( $curl_probe );
 		} catch ( \RuntimeException $e ) {
 			$blocked_curl = ( false !== strpos( $e->getMessage(), 'EBANX L3 Egress Guard blocked outbound cURL' ) );
 		}
 		$this->assertTrue( $blocked_curl, 'Benjamin ext-curl to external host must be blocked fail-closed' );
 
 		// 2. Unmocked WP_Http call to an external host must fail closed.
-		$wp_res = wp_remote_get( 'https://example.com/must-be-blocked' );
+		$wp_res = wp_remote_get( $wp_probe );
 		$this->assertTrue( is_wp_error( $wp_res ), 'wp_remote_get to external host must return WP_Error' );
 		$this->assertSame( 'ebanx_l3_egress_blocked', $wp_res->get_error_code() );
 
-		// Verify both egress violations were logged and zero stub requests were made.
-		$violations = $this->getEgressViolations();
-		$this->assertCount( 2, $violations, 'Both cURL and WP_Http egress violations must be recorded' );
+		// Verify both intentional egress violations were appended and zero stub requests were made.
+		$all_violations = $this->getEgressViolations();
+		$this->assertCount( $before_count + 2, $all_violations, 'Both cURL and WP_Http egress violations must be recorded without erasing prior records' );
+		$new_urls = array_map(
+			function ( $row ) {
+				return isset( $row['url'] ) ? $row['url'] : '';
+			},
+			array_slice( $all_violations, $before_count )
+		);
+		$this->assertTrue( in_array( $curl_probe, $new_urls, true ), 'Expected intentional cURL probe URL in violation log' );
+		$this->assertTrue( in_array( $wp_probe, $new_urls, true ), 'Expected intentional WP_Http probe URL in violation log' );
 		$this->assertZeroStubRequests( 'Blocked external calls must not hit the loopback stub' );
 
-		// Clear intentional self-test violations so runner finishes clean.
-		$this->clearEgressViolations();
+		// Remove ONLY the two intentional probe records, preserving any other violations for the final gate.
+		$log_path  = $this->state_dir . '/egress-violations.jsonl';
+		$remaining = array();
+		if ( file_exists( $log_path ) ) {
+			foreach ( file( $log_path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES ) as $line ) {
+				$row = json_decode( $line, true );
+				if ( is_array( $row ) && isset( $row['url'] ) && in_array( $row['url'], array( $curl_probe, $wp_probe ), true ) ) {
+					continue;
+				}
+				$remaining[] = $line;
+			}
+			file_put_contents( $log_path, empty( $remaining ) ? '' : implode( "\n", $remaining ) . "\n" );
+		}
 	}
 
 	public function testBenjaminTransportSeamRoutesThroughRealCurlToLoopbackStub() {

@@ -106,21 +106,25 @@ jobs:
             wp: '5.5.15'
             wc: '4.5.3'
             storage: classic
-          - name: Modern Classic (WP < 6.2)
+            wp_debug: 'true'
+          - name: Modern Classic (WP < 6.2, WP_DEBUG=false)
             php: '8.0'
             wp: '6.1.7'
             wc: '5.7.1'
             storage: classic
+            wp_debug: 'false'
           - name: Pre-10.7 HPOS (sync OFF)
             php: '8.2'
             wp: '6.6.2'
             wc: '9.6.2'
             storage: hpos
+            wp_debug: 'true'
           - name: Current HPOS (sync OFF)
             php: '8.5'
             wp: '7.2'
             wc: '11.4.1'
             storage: hpos
+            wp_debug: 'true'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -143,7 +147,7 @@ jobs:
       - name: Record runtime metadata
         run: |
           echo "Commit: ${GITHUB_SHA}"
-          echo "Profile: ${{ matrix.name }} (WP=${{ matrix.wp }} WC=${{ matrix.wc }} storage=${{ matrix.storage }})"
+          echo "Profile: ${{ matrix.name }} (WP=${{ matrix.wp }} WC=${{ matrix.wc }} storage=${{ matrix.storage }} WP_DEBUG=${{ matrix.wp_debug }})"
           php -v
 
       - name: L3 — Provision pinned WordPress + WooCommerce + EBANX site
@@ -151,6 +155,7 @@ jobs:
           EBANX_L3_WP_VERSION: ${{ matrix.wp }}
           EBANX_L3_WC_VERSION: ${{ matrix.wc }}
           EBANX_L3_STORAGE_MODE: ${{ matrix.storage }}
+          EBANX_L3_WP_DEBUG: ${{ matrix.wp_debug }}
           EBANX_L3_DB_HOST: 127.0.0.1
           EBANX_L3_DB_PORT: '3306'
           EBANX_L3_DB_NAME: ebanx_l3_test
@@ -171,3 +176,6 @@ jobs:
           no_proxy: 127.0.0.1,localhost
           NO_PROXY: 127.0.0.1,localhost
         run: php tests/l3-integration/run.php
+
+      - name: L3 — Negative harness self-tests (unsafe reset, all-skipped, injected egress)
+        run: bash tests/l3-integration/test-harness-safety.sh
