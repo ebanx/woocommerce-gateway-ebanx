@@ -1,13 +1,12 @@
 /* global Cypress, it, describe, before, context, cy */
 
 import * as R from 'ramda';
-import Faker from 'faker';
+import { fakerES as faker } from '@faker-js/faker';
 import defaults from '../../../../defaults';
+import { futureExpiryDate } from '../../../lib/test-card';
 import {assertUrlStatus, wrapOrderAssertations} from '../../../../utils';
 import Woocommerce from '../../../lib/operator';
 import Pay from '../../../../pay/lib/operator';
-
-Faker.locale = 'es';
 
 const mock = (data) => (R.merge(
   data,
@@ -17,16 +16,16 @@ const mock = (data) => (R.merge(
     document: '23-33016244-9',
     documentType: 'CUIT',
     documentTypeId: 'ARG_CUIT',
-    address: Faker.address.streetName(),
-    city: Faker.address.city(),
+    address: faker.location.street(),
+    city: faker.location.city(),
     state: 'Catamarca',
     stateId: 'K',
-    zipcode: Faker.address.zipCode(),
-    phone: Faker.phone.phoneNumberFormat(2),
-    email: Faker.internet.email(),
+    zipcode: faker.location.zipCode(),
+    phone: faker.phone.number({ style: 'national' }),
+    email: faker.internet.email({ provider: 'example.test' }),
     country: 'Argentina',
     countryId: 'AR',
-  }
+  },
 ));
 
 let woocommerce;
@@ -34,7 +33,7 @@ let pay;
 
 describe('Woocommerce', () => {
   before(() => {
-    assertUrlStatus(Cypress.env('DEMO_URL'));
+    assertUrlStatus(Cypress.expose('DEMO_URL'));
 
     pay = new Pay(cy);
     woocommerce = new Woocommerce(cy);
@@ -47,7 +46,7 @@ describe('Woocommerce', () => {
           {
             paymentMethod: defaults.pay.api.DEFAULT_VALUES.paymentMethods.ar.efectivo.id,
             paymentType: defaults.pay.api.DEFAULT_VALUES.paymentMethods.ar.efectivo.types.rapipago,
-          }
+          },
         ));
       });
 
@@ -56,7 +55,7 @@ describe('Woocommerce', () => {
           {
             paymentMethod: defaults.pay.api.DEFAULT_VALUES.paymentMethods.ar.efectivo.id,
             paymentType: defaults.pay.api.DEFAULT_VALUES.paymentMethods.ar.efectivo.types.pagofacil,
-          }
+          },
         ));
       });
 
@@ -65,20 +64,20 @@ describe('Woocommerce', () => {
           {
             paymentMethod: defaults.pay.api.DEFAULT_VALUES.paymentMethods.ar.efectivo.id,
             paymentType: defaults.pay.api.DEFAULT_VALUES.paymentMethods.ar.efectivo.types.otrosCupones,
-          }
+          },
         ));
       });
 
       it('can buy `wonder womans purse` using DNI as document', () => {
-          woocommerce.buyWonderWomansPurseWithEfectivoToPersonal(mock(
-              {
-                  paymentMethod: defaults.pay.api.DEFAULT_VALUES.paymentMethods.ar.efectivo.id,
-                  paymentType: defaults.pay.api.DEFAULT_VALUES.paymentMethods.ar.efectivo.types.otrosCupones,
-                  document: '1234567',
-                  documentType: 'DNI',
-                  documentTypeId: 'ARG_DNi',
-              }
-          ));
+        woocommerce.buyWonderWomansPurseWithEfectivoToPersonal(mock(
+          {
+            paymentMethod: defaults.pay.api.DEFAULT_VALUES.paymentMethods.ar.efectivo.id,
+            paymentType: defaults.pay.api.DEFAULT_VALUES.paymentMethods.ar.efectivo.types.otrosCupones,
+            document: '1234567',
+            documentType: 'DNI',
+            documentTypeId: 'ARG_DNi',
+          },
+        ));
       });
     });
 
@@ -89,16 +88,16 @@ describe('Woocommerce', () => {
           instalments: '3',
           card: {
             number: defaults._globals.cardsWhitelist.visa,
-            expiryDate: '12/27',
+            expiryDate: futureExpiryDate(),
             cvv: '123',
           },
         };
 
         woocommerce
           .buyWonderWomansPurseWithCreditCardToPersonal(mock(mockData), (resp) => {
-            pay.queryPayment(resp.hash, Cypress.env('DEMO_INTEGRATION_KEY'), (payment) => {
+            pay.queryPayment(resp.hash, (payment) => {
               const checkoutPayment = Pay.paymentData({
-                amount_ext: (Cypress.env('JEANS_PRICE') + Cypress.env('DEMO_INTEREST_RATE')).toFixed(2),
+                amount_ext: (Cypress.expose('JEANS_PRICE') + Cypress.expose('DEMO_INTEREST_RATE')).toFixed(2),
                 payment_type_code: 'visa',
                 instalments: '3',
                 status: 'CO',
@@ -116,23 +115,23 @@ describe('Woocommerce', () => {
           {
             paymentMethod: defaults.pay.api.DEFAULT_VALUES.paymentMethods.ar.efectivo.id,
             paymentType: defaults.pay.api.DEFAULT_VALUES.paymentMethods.ar.efectivo.types.otrosCupones,
-          }
+          },
         );
         mockData.document = '23-666';
         woocommerce.cantBuyJeansWithEfectivo(mockData);
       });
 
       it('can`t buy with DNI document that has less than 7 digits', () => {
-          let mockData = mock(
-              {
-                  paymentMethod: defaults.pay.api.DEFAULT_VALUES.paymentMethods.ar.efectivo.id,
-                  paymentType: defaults.pay.api.DEFAULT_VALUES.paymentMethods.ar.efectivo.types.otrosCupones,
-                  documentType: 'DNI',
-                  documentTypeId: 'ARG_DNI',
-              }
-          );
-          mockData.document = '1234';
-          woocommerce.cantBuyJeansWithEfectivo(mockData);
+        let mockData = mock(
+          {
+            paymentMethod: defaults.pay.api.DEFAULT_VALUES.paymentMethods.ar.efectivo.id,
+            paymentType: defaults.pay.api.DEFAULT_VALUES.paymentMethods.ar.efectivo.types.otrosCupones,
+            documentType: 'DNI',
+            documentTypeId: 'ARG_DNI',
+          },
+        );
+        mockData.document = '1234';
+        woocommerce.cantBuyJeansWithEfectivo(mockData);
       });
     });
   });

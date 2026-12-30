@@ -1,29 +1,28 @@
 /* global Cypress, it, describe, before, context, cy */
 
 import * as R from 'ramda';
-import Faker from 'faker';
+import { fakerES_MX as faker } from '@faker-js/faker';
 import defaults from '../../../../defaults';
+import { futureExpiryDate } from '../../../lib/test-card';
 import {assertUrlStatus, wrapOrderAssertations} from '../../../../utils';
 import Woocommerce from '../../../lib/operator';
-import Pay from "../../../../pay/lib/operator";
-
-Faker.locale = 'es_MX';
+import Pay from '../../../../pay/lib/operator';
 
 const mock = (data) => (R.merge(
   data,
   {
-    firstName: Faker.name.firstName(),
-    lastName: Faker.name.lastName(),
-    address: Faker.address.streetName(),
-    city: Faker.address.city(),
+    firstName: faker.person.firstName(),
+    lastName: faker.person.lastName(),
+    address: faker.location.street(),
+    city: faker.location.city(),
     state: 'Ciudad de México',
     stateId: 'DF',
-    zipcode: Faker.address.zipCode(),
-    phone: Faker.phone.phoneNumberFormat(2),
-    email: Faker.internet.email(),
+    zipcode: faker.location.zipCode(),
+    phone: faker.phone.number({ style: 'national' }),
+    email: faker.internet.email({ provider: 'example.test' }),
     country: 'Mexico',
     countryId: 'MX',
-  }
+  },
 ));
 
 let woocommerce;
@@ -31,7 +30,7 @@ let pay;
 
 describe('Woocommerce', () => {
   before(() => {
-    assertUrlStatus(Cypress.env('DEMO_URL'));
+    assertUrlStatus(Cypress.expose('DEMO_URL'));
 
     pay = new Pay(cy);
     woocommerce = new Woocommerce(cy);
@@ -43,7 +42,7 @@ describe('Woocommerce', () => {
         woocommerce.buyWonderWomansPurseWithOxxoToPersonal(mock(
           {
             paymentMethod: defaults.pay.api.DEFAULT_VALUES.paymentMethods.mx.oxxo.id,
-          }
+          },
         ));
       });
     });
@@ -53,9 +52,9 @@ describe('Woocommerce', () => {
         const mockData = {
           paymentMethod: defaults.pay.api.DEFAULT_VALUES.paymentMethods.mx.debitcard.id,
           card: {
-            name: Faker.name.findName(),
+            name: faker.person.fullName(),
             number: defaults._globals.cardsWhitelist.visa,
-            expiryDate: '12/22',
+            expiryDate: futureExpiryDate(),
             cvv: '123',
           },
         };
@@ -71,18 +70,18 @@ describe('Woocommerce', () => {
           paymentMethod: defaults.pay.api.DEFAULT_VALUES.paymentMethods.mx.creditcard.id,
           instalments: '3',
           card: {
-            name: Faker.name.findName(),
+            name: faker.person.fullName(),
             number: defaults._globals.cardsWhitelist.visa,
-            expiryDate: '12/22',
+            expiryDate: futureExpiryDate(),
             cvv: '123',
           },
         };
 
         woocommerce
           .buyWonderWomansPurseWithCreditCardToPersonal(mock(mockData), (resp) => {
-            pay.queryPayment(resp.hash, Cypress.env('DEMO_INTEGRATION_KEY'), (payment) => {
+            pay.queryPayment(resp.hash, (payment) => {
               const checkoutPayment = Pay.paymentData({
-                amount_ext: (Cypress.env('JEANS_PRICE') + Cypress.env('DEMO_INTEREST_RATE')).toFixed(2),
+                amount_ext: (Cypress.expose('JEANS_PRICE') + Cypress.expose('DEMO_INTEREST_RATE')).toFixed(2),
                 payment_type_code: 'visa',
                 instalments: '3',
                 status: 'CO',

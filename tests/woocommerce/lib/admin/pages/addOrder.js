@@ -18,7 +18,7 @@ export default class AddOrder {
 
   visit() {
     this.cy
-      .visit(`${Cypress.env('DEMO_URL')}/wp-admin/post-new.php?post_type=shop_order`)
+      .visit(`${Cypress.expose('DEMO_URL')}/wp-admin/post-new.php?post_type=shop_order`)
       .get('.button.add-line-item', { timeout: 30000 })
       .should('be.visible')
       .click();
@@ -30,7 +30,7 @@ export default class AddOrder {
       .should('be.visible')
       .click()
       .get('#wc-backbone-modal-dialog > div.wc-backbone-modal > div > section > article > form > span > span.selection > span > ul > li > input')
-      .type(Cypress.env('PRODUCT_NAME'))
+      .type(Cypress.expose('PRODUCT_NAME'))
       .get('.select2-results__option.select2-results__option--highlighted')
       .trigger('mouseup')
       .get('#btn-ok')
@@ -39,14 +39,16 @@ export default class AddOrder {
   }
 
   [fillUser] () {
-    this.cy
-      .get('#select2-customer_user-container')
-      .should('be.visible')
-      .click()
-      .get('body > span > span > span.select2-search.select2-search--dropdown > input')
-      .type(Cypress.env('ADMIN_USER'))
-      .get('.select2-results__option.select2-results__option--highlighted')
-      .trigger('mouseup');
+    this.cy.env(['ADMIN_USER'], { log: false }).then(({ ADMIN_USER }) => {
+      this.cy
+        .get('#select2-customer_user-container')
+        .should('be.visible')
+        .click()
+        .get('body > span > span > span.select2-search.select2-search--dropdown > input')
+        .type(ADMIN_USER, { log: false })
+        .get('.select2-results__option.select2-results__option--highlighted')
+        .trigger('mouseup');
+    });
   }
 
   [fillCountry] (country) {

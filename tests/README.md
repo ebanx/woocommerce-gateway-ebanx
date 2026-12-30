@@ -2,44 +2,48 @@
 
 Our e2e tests, is an assortment of [Cypress](https://www.cypress.io/) artifacts, to facilitate and clarify the creation, execution and maintenance of end-to-end automated tests that run covering several journeys of EBANX Woocommerce Plugin.
 
-## SETUP
+## Setup and run
 
-### REQUIREMENTS
+Use Node 24.22.1 and npm 11.19.1 (or a compatible newer npm 11), then install the pinned test dependencies from the lockfile:
 
-- node >=7
-- yarn >=1.3 or npm >=3
-
-On the project directory, run the installation step using [yarn](https://yarnpkg.com/en/) or [npm](https://www.npmjs.com/):
-
-```ssh
-yarn # or npm install
+```sh
+cd tests
+npm ci --ignore-scripts
+npm run cypress:install
+npm run cypress:verify
+npm run lint
 ```
 
-## RUN
+Run `npm run lint:staged` locally before committing. npm comes from the pinned
+Node runtime; the old bundled npm and auto-installing pre-commit packages are
+not needed. Use `npm audit` to inspect the complete locked test dependency graph.
 
-To run tests, you can do:
+Configure an independently provisioned, disposable WordPress/WooCommerce test
+site with a local Pay stub before running the legacy checkout and admin journeys.
+The repository's old Travis runner did not provision or execute these tests.
+Copy `woocommerce/cypress.env.example.json` to the ignored
+`woocommerce/cypress.env.json` and fill in only disposable test credentials.
+Both URL values must use loopback hosts. Keep the WordPress transport blocked
+from all external Pay endpoints; the Cypress URL guard is not a server egress
+firewall. The fixture must provide the Jeans product, supported country
+payment methods, and the expected admin and Pay lifecycles.
 
-```ssh
-npm run test:woocommerce
+```sh
+EBANX_CYPRESS_ISOLATED=1 npm run test:woocommerce
+EBANX_CYPRESS_ISOLATED=1 TEST_COUNTRY=brazil npm test
+EBANX_CYPRESS_ISOLATED=1 npm run cypress:open
+EBANX_CYPRESS_ISOLATED=1 bash bin/admin-test.sh
 ```
 
-You can run without video recording (which is faster):
-
-```ssh
-npm run test:no-video
-```
-
-You can also use [Cypress App](https://www.cypress.io/how-it-works/) to simplify development, run and debug test. Just run:
-
-```
-npm run cypress:open
-```
+The country runner rejects unknown country names, the admin runner selects
+only the three admin specs, and all commands propagate Cypress's exit status.
+No live merchant accounts or Pay keys should be used.
 
 ## Collaborators
 
 Our test interface provides some useful objects and frameworks to help you in your test suite.
 
-1. [Faker](https://github.com/marak/Faker.js/)
+1. [Faker](https://fakerjs.dev/)
 2. [Utils.js]()
 3. [Defaults.js]()
 4. [Ramda](http://ramdajs.com/)
@@ -140,7 +144,7 @@ export default class WonderWomansPurse {
   }
 
   [url]() {
-    return `${Cypress.env('DEMO_URL')}/index.php/wonder-woman-s-purse.html`;
+    return `${Cypress.expose('DEMO_URL')}/index.php/wonder-woman-s-purse.html`;
   }
 
   visit() {
@@ -164,7 +168,7 @@ Schemas are responsible for providing system common objects validations, using [
 #### Example
 
 ```js
-import R from 'ramda';
+import * as R from 'ramda';
 import Joi from 'joi';
 import defaults from '../../../defaults';
 

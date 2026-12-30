@@ -6,7 +6,7 @@ export default class OrderList {
 
   cancelPayment(orderNumber) {
     this.cy
-      .visit(`${Cypress.env('DEMO_URL')}/my-account/orders/`)
+      .visit(`${Cypress.expose('DEMO_URL')}/my-account/orders/`)
       .get('.woocommerce-orders-table')
       .then((elm) => {
         const orderNumberLink = elm.find(`tr > td > a:contains(${orderNumber})`);
