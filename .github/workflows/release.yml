@@ -1,0 +1,86 @@
+name: GitHub Release
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - 'scripts/package-release.sh'
+      - 'composer.json'
+      - 'composer.lock'
+      - 'woocommerce-gateway-ebanx.php'
+      - 'readme.txt'
+  push:
+    tags:
+      - '*.*.*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    name: Build and verify installable ZIP
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Require release tag on master
+        if: github.event_name == 'push'
+        run: git merge-base --is-ancestor HEAD origin/master
+      - name: Set up minimum supported PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: '7.3'
+          coverage: none
+          tools: composer:v2
+      - name: Reject mismatched and malformed tags
+        if: github.event_name == 'pull_request'
+        run: |
+          if bash scripts/package-release.sh 0.0.0 dist || bash scripts/package-release.sh invalid dist; then
+            echo 'Invalid release tag was accepted.' >&2
+            exit 1
+          fi
+      - name: Package plugin
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if [[ "$EVENT_NAME" == push ]]; then
+            # --current is only a local/PR mode, never a release tag.
+            [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            bash scripts/package-release.sh "$TAG" dist
+          else
+            bash scripts/package-release.sh --current dist
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installable-plugin
+          path: dist/ebanx-payment-gateway-for-woocommerce-*.zip
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: installable-plugin
+          path: dist
+      - name: Create GitHub Release with verified asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          asset="dist/ebanx-payment-gateway-for-woocommerce-$TAG.zip"
+          test -f "$asset"
+          gh release create "$TAG" "$asset" --repo "$REPO" --verify-tag --generate-notes
