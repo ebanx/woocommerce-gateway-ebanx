@@ -57,23 +57,23 @@ jobs:
         run: php tests/scripts/run-php-unit.php
 
   l1-l2-js:
-    name: Node 22.12.0 (L1 JS Syntax + L2 Unit)
+    name: JavaScript (L1 Syntax + L2 Unit)
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 22.12.0
+      - name: Setup pinned Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '22.12.0'
+          node-version-file: '.nvmrc'
 
       - name: Record runtime metadata
         run: |
           echo "Commit: ${GITHUB_SHA}"
           node -v
 
-      # Keep the minimum Node compatibility gate independent of the browser tooling.
+      # Keep production asset syntax and unit checks independent of browser tooling.
       - name: L1 — JavaScript syntax check (assets/js)
         run: node tests/scripts/lint-js.mjs
 
@@ -81,7 +81,7 @@ jobs:
         run: node --test tests/js/*.test.mjs
 
   test-toolchain:
-    name: Node 24.22.1 (Test dependency verification)
+    name: JavaScript (Test dependency verification)
     runs-on: ubuntu-24.04
     defaults:
       run:
@@ -90,10 +90,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 24.22.1
+      - name: Setup pinned Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '24.22.1'
+          node-version-file: '.nvmrc'
           cache: npm
           cache-dependency-path: tests/package-lock.json
 

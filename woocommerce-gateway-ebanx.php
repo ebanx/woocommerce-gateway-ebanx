@@ -8,7 +8,8 @@
  * Author: EBANX
  * Author URI: https://www.ebanx.com/business/en
  * Version: 2.1.2
- * License: MIT
+ * License: Apache-2.0
+ * License URI: https://www.apache.org/licenses/LICENSE-2.0
  * Text Domain: woocommerce-gateway-ebanx
  * Domain Path: /languages
  * Requires PHP: 7.3

@@ -1,76 +1,65 @@
 # EBANX Payment Gateway for WooCommerce
 
-[![Build Status](https://travis-ci.com/ebanx/woocommerce-gateway-ebanx.svg?branch=master)](https://travis-ci.com/ebanx/woocommerce-gateway-ebanx)
-[![Codacy Badge](https://api.codacy.com/project/badge/Grade/09ef5eb63a394dc3b76cb4319129fbf3)](https://www.codacy.com/app/EBANX/woocommerce-gateway-ebanx?utm_source=github.com&amp;utm_medium=referral&amp;utm_content=ebanx/woocommerce-gateway-ebanx&amp;utm_campaign=Badge_Grade)
+[![Verification Stack](https://github.com/ebanx/woocommerce-gateway-ebanx/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/ebanx/woocommerce-gateway-ebanx/actions/workflows/ci.yml)
 
-Integrate your WooCommerce store with the EBANX payment gateway and improve your sales in fastest growing markets in Latin America.
-
-Please, visit the [official plugin page on WordPress store](https://wordpress.org/plugins/ebanx-payment-gateway-for-woocommerce/).
+Accept payments with EBANX on your WooCommerce store.
 
 ## Requirements
-* PHP 7.3+
-* Wordpress 5.5+
-* WooCommerce 4.5+
 
-## Installation
+- PHP 7.3 or later
+- WordPress 5.5 or later
+- WooCommerce 4.5 or later
 
-You can use our docker.
+For the exact verified Classic and High-Performance Order Storage (HPOS) combinations, see the [verification workflow](.github/workflows/ci.yml).
 
-First install dependencies:
+## Install the plugin
 
-```ssh
-composer install
+1. Download the packaged plugin ZIP from the [latest GitHub release](https://github.com/ebanx/woocommerce-gateway-ebanx/releases/latest). Use the release asset, not the automatically generated source-code ZIP.
+2. In the WordPress administrator dashboard, go to Plugins → Add New → Upload Plugin, select the downloaded ZIP, install and activate it.
+
+To obtain EBANX credentials, visit the [EBANX Merchant Area](https://dashboard.ebanx.com) or [contact sales](https://www.ebanx.com/en/contact-sales/). For upgrades from 2.0.x, see the [2.1.0 migration guide](docs/migration-guide-2.1.0.md).
+
+## Development
+
+Clone the repository and install the locked PHP runtime dependencies:
+
+```sh
+git clone https://github.com/ebanx/woocommerce-gateway-ebanx.git
+cd woocommerce-gateway-ebanx
+composer install --no-dev
 ```
 
-And run docker compose:
+Develop against a disposable local WordPress/WooCommerce installation. The repository also contains a legacy Docker Compose development setup; it is separate from the CI harness and has not been verified against the current compatibility matrix. Do not expose that environment publicly or use live merchant credentials.
 
-```ssh
-docker-compose up
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development and contribution guidance.
+
+## Verification
+
+GitHub Actions runs the verification stack on pull requests and pushes to master. The PHP checks cover five version tracks (7.3, 8.0, 8.2, 8.4 and 8.5); the integration checks exercise four pinned WordPress/WooCommerce configurations, including Classic storage and HPOS with synchronization disabled.
+
+| Layer | Coverage | Local entry point |
+| --- | --- | --- |
+| L1 | PHP syntax, dynamic property scanner and JS syntax | `bash tests/scripts/lint-php.sh`, `php tests/scripts/test-dynamic-properties-scanner.php`, `php tests/scripts/check-dynamic-properties.php`, `node tests/scripts/lint-js.mjs` |
+| L2 | PHP and JS unit tests | `php tests/scripts/run-php-unit.php`, `node --test tests/js/*.test.mjs` |
+| L3 | Disposable WordPress/WooCommerce integration and HTTP contracts | [Provisioning and runner](tests/l3-integration/) |
+| Browser tooling | Checkout schema contracts and Cypress compatibility smoke | [Test tooling instructions](tests/README.md) |
+
+All JavaScript verification uses Node 24.22.1 (pinned in `.nvmrc`) and npm 11.19.1 or a compatible newer npm 11. Use `nvm use` from the repository root if you manage Node with nvm. To verify the pinned browser toolchain:
+
+```sh
+cd tests
+npm ci --ignore-scripts
+npm run lint
+npm run test:toolchain
+npm run cypress:install
+npm run cypress:verify
+npm run test:cypress:compatibility
 ```
 
-Access in your browser: http://localhost
+The Cypress smoke runs against a loopback fixture; it verifies that the original 11 spec files and 33 scenarios register, but does not run every full checkout journey. Those journeys require an independently provisioned disposable site and local Pay stub. Never use live merchant accounts or payment credentials in tests.
 
-### Do you want to contribute?
-
-We've put together all the information you'll need on [CONTRIBUTING.md](https://github.com/ebanx/woocommerce-gateway-ebanx/blob/master/CONTRIBUTING.md). Also, we always try to keep this file updated and with as much information as possible. If you want to help us with this file or with any coding issue, we would appreciate it. :heart:
-
-### Are you a Merchant?
-
-We have three ways to install our plugin. Choose one and install it. ;)
-
-#### Automatic
-
-Automatic installation is the easiest, and it can be done without leaving your web browser. To do an automatic install of the EBANX plugin, login to the WordPress Dashboard, go to the Plugins menu, and select “Add New.” Then, search for the “EBANX” to find EBANX Payment Gateway for WooCommerce and click on “Install Now.” After the installation, you just have to activate and get ready to sell even more.
-
-#### Manual
-
-To install the plugin manually, download our plugin and upload it to your web server via an FTP application. Visit the [WordPress codex](https://codex.wordpress.org/Managing_Plugins#Manual_Plugin_Installation "WordPress codex") for further instructions. Don't waste your time and improve your results!
-
-#### Via GitHub
-
-The EBANX Gateway Plugin can also be installed using GitHub. You can find our repository [here](https://github.com/ebanx/checkout-woocommerce/ "EBANX GitHub repository"). To download the plugin from our repository, please view [our latest release](https://github.com/ebanx/woocommerce-gateway-ebanx/releases/latest "Latest Release from GitHub repository") and download the `woocommerce-gateway-ebanx.zip` package.
-
-### Don't have an EBANX Account yet?
-
-No problem! Access our [sign-up](https://www.ebanx.com/business/en/dashboard "EBANX Dashboard") or [request a call](https://business.ebanx.com/en/contact-sales) with a Business Development Executive.
-
----
-
-Still need your API Keys? You can pick those up [here](https://www.ebanx.com/business/en/dashboard "EBANX API keys").
+See the [verification stack design](docs/verification/verification-stack-design.md) and the [compatibility verification guide](docs/verification/php-compatibility-and-payment-endpoints.md) for details.
 
 ## License
 
-Copyright 2017 EBANX Payments
-
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use these files except in compliance with the License.
-You may obtain a copy of the License at
-
-   [http://www.apache.org/licenses/LICENSE-2.0](http://www.apache.org/licenses/LICENSE-2.0)
-
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
-
+Copyright 2017 EBANX Payments. Licensed under the [Apache License, Version 2.0](LICENSE).

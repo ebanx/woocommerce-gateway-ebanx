@@ -15,8 +15,8 @@ module.exports = defineConfig({
     // Retain the 11 legacy shop/admin spec paths; do not rely on Cypress's new
     // default *.cy.js glob, which would silently discover zero of them.
     specPattern: 'cypress/integration/{shop,admin}/*.js',
-    supportFile: 'cypress/support/index.js',
-    fixturesFolder: 'cypress/fixtures',
+    supportFile: false,
+    fixturesFolder: false,
     setupNodeEvents(on, config) {
       if (process.env.EBANX_CYPRESS_ISOLATED !== '1') {
         throw new Error('Legacy payment E2E requires EBANX_CYPRESS_ISOLATED=1 and a disposable WordPress/WooCommerce site with a local Pay stub.');

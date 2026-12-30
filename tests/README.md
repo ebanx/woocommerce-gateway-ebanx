@@ -4,7 +4,7 @@ Our e2e tests, is an assortment of [Cypress](https://www.cypress.io/) artifacts,
 
 ## Setup and run
 
-Use Node 24.22.1 and npm 11.19.1 (or a compatible newer npm 11), then install the pinned test dependencies from the lockfile:
+Use the Node version pinned in the root `.nvmrc` (24.22.1) and npm 11.19.1 (or a compatible newer npm 11), then install the pinned test dependencies from the lockfile:
 
 ```sh
 cd tests
@@ -28,7 +28,7 @@ Use `npm audit` to inspect the complete locked test dependency graph.
 
 Configure an independently provisioned, disposable WordPress/WooCommerce test
 site with a local Pay stub before running the legacy checkout and admin journeys.
-The repository's old Travis runner did not provision or execute these tests.
+The CI compatibility smoke does not provision or execute these full journeys.
 Copy `woocommerce/cypress.env.example.json` to the ignored
 `woocommerce/cypress.env.json` and fill in only disposable test credentials.
 Both URL values must use loopback hosts. Keep the WordPress transport blocked
