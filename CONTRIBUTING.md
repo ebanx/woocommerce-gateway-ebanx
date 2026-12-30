@@ -4,7 +4,7 @@
 
 This plugin enables you to integrate your WooCommerce store with the EBANX payment gateway.
 
-Please, visit the [official plugin page on WordPress store](https://wordpress.org/plugins/ebanx-payment-gateway-for-woocommerce/).
+Download the packaged plugin from the [latest GitHub release](https://github.com/ebanx/woocommerce-gateway-ebanx/releases/latest).
 
 ## Introduction
 We've put together all the information you'll need on this file. Also, we always try to keep this file updated and with as much information as possible. If you want to help us with this file or with any coding issue, we would really appreciate it. :heart:
@@ -26,6 +26,12 @@ If you want to contribute to our repository the best way is to clone it and then
 	3. Configure it on WordPress Admin Dashboard
 3. Clone this repository to your wordpress plugins folder: `cd /path/to/wordpress/wp-content/plugins && git clone https://github.com/ebanx/woocommerce-gateway-ebanx`
 4. Let the coding begin!
+
+## Verification
+
+Run the active verification commands described in [tests/README.md](tests/README.md) and the [verification stack design](docs/verification/verification-stack-design.md). GitHub Actions runs the PHP and JavaScript checks, the disposable WordPress/WooCommerce integration profiles, and the Cypress compatibility smoke.
+
+For the existing optional local PHP coding standards, use `vendor/bin/phpcs` directly after installing Composer development dependencies.
 
 ## Have you found a bug?
 
