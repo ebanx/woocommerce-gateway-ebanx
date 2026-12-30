@@ -1,6 +1,6 @@
-import R from 'ramda';
+import * as R from 'ramda';
 import Joi from 'joi';
-import defaults from '../../../defaults';
+import defaults from '../../../defaults.js';
 
 export const CHECKOUT_SCHEMA = {
   ar: {
@@ -21,11 +21,11 @@ export const CHECKOUT_SCHEMA = {
       countryId: Joi.string().required(),
       firstName: Joi.string().required(),
       paymentMethod: Joi.any().allow(
-        R.pluck('id')(
+        ...R.pluck('id')(
           R.values(
-            defaults.pay.api.DEFAULT_VALUES.paymentMethods.ar
-          )
-        )
+            defaults.pay.api.DEFAULT_VALUES.paymentMethods.ar,
+          ),
+        ),
       ).required(),
     }),
     efectivo() {
@@ -36,10 +36,10 @@ export const CHECKOUT_SCHEMA = {
           {
             schema: 'ArgentinaEfectivo',
             paymentType: Joi.any().allow(
-              defaults.pay.api.DEFAULT_VALUES.paymentMethods.ar.efectivo.types
+              defaults.pay.api.DEFAULT_VALUES.paymentMethods.ar.efectivo.types,
             ).required(),
-          }
-        )
+          },
+        ),
       ).without('schema', [...R.keys(this.compliance()), ...['paymentType']]);
     },
     creditcard() {
@@ -55,8 +55,8 @@ export const CHECKOUT_SCHEMA = {
               cvv: Joi.string().required(),
               expiryDate: Joi.string().required(),
             }).required(),
-          }
-        )
+          },
+        ),
       ).without('schema', [...R.keys(this.compliance()), ...['card']]);
     },
   },
@@ -75,11 +75,11 @@ export const CHECKOUT_SCHEMA = {
       countryId: Joi.string().required(),
       firstName: Joi.string().required(),
       paymentMethod: Joi.any().allow(
-        R.pluck('id')(
+        ...R.pluck('id')(
           R.values(
-            defaults.pay.api.DEFAULT_VALUES.paymentMethods.cl
-          )
-        )
+            defaults.pay.api.DEFAULT_VALUES.paymentMethods.cl,
+          ),
+        ),
       ).required(),
     }),
     sencillito() {
@@ -89,8 +89,8 @@ export const CHECKOUT_SCHEMA = {
           this.compliance(),
           {
             schema: 'ChileSencillito',
-          }
-        )
+          },
+        ),
       ).without('schema', R.keys(this.compliance()));
     },
     servipag() {
@@ -100,8 +100,8 @@ export const CHECKOUT_SCHEMA = {
           this.compliance(),
           {
             schema: 'ChileServiPag',
-          }
-        )
+          },
+        ),
       ).without('schema', R.keys(this.compliance()));
     },
     webpay() {
@@ -111,8 +111,8 @@ export const CHECKOUT_SCHEMA = {
           this.compliance(),
           {
             schema: 'ChileWebpay',
-          }
-        )
+          },
+        ),
       ).without('schema', R.keys(this.compliance()));
     },
     multicaja() {
@@ -122,8 +122,8 @@ export const CHECKOUT_SCHEMA = {
           this.compliance(),
           {
             schema: 'ChileMulticaja',
-          }
-        )
+          },
+        ),
       ).without('schema', R.keys(this.compliance()));
     },
   },
@@ -142,11 +142,11 @@ export const CHECKOUT_SCHEMA = {
       countryId: Joi.string().required(),
       firstName: Joi.string().required(),
       paymentMethod: Joi.any().allow(
-        R.pluck('id')(
+        ...R.pluck('id')(
           R.values(
-            defaults.pay.api.DEFAULT_VALUES.paymentMethods.co
-          )
-        )
+            defaults.pay.api.DEFAULT_VALUES.paymentMethods.co,
+          ),
+        ),
       ).required(),
     }),
     pse() {
@@ -157,10 +157,10 @@ export const CHECKOUT_SCHEMA = {
           {
             schema: 'ColombiaPse',
             paymentType: Joi.any().allow(
-              defaults.pay.api.DEFAULT_VALUES.paymentMethods.co.pse.types
+              defaults.pay.api.DEFAULT_VALUES.paymentMethods.co.pse.types,
             ).required(),
-          }
-        )
+          },
+        ),
       ).without('schema', [...R.keys(this.compliance()), ...['paymentType']]);
     },
     baloto() {
@@ -170,8 +170,8 @@ export const CHECKOUT_SCHEMA = {
           this.compliance(),
           {
             schema: 'ColombiaBaloto',
-          }
-        )
+          },
+        ),
       ).without('schema', R.keys(this.compliance()));
     },
     creditcard() {
@@ -188,43 +188,43 @@ export const CHECKOUT_SCHEMA = {
               cvv: Joi.string().required(),
               expiryDate: Joi.string().required(),
             }).required(),
-          }
-        )
+          },
+        ),
       ).without('schema', [...R.keys(this.compliance()), ...['card']]);
     },
   },
   bo: {
-        compliance: () => ({
-            city: Joi.string().required(),
-            phone: Joi.string().required(),
-            email: Joi.string().required(),
-            state: Joi.string().required(),
-            stateId: Joi.string().required(),
-            country: Joi.string().required(),
-            countryId: Joi.string().required(),
-            address: Joi.string().required(),
-            lastName: Joi.string().required(),
-            firstName: Joi.string().required(),
-            paymentMethod: Joi.any().allow(
-                R.pluck('id')(
-                    R.values(
-                        defaults.pay.api.DEFAULT_VALUES.paymentMethods.bo
-                    )
-                )
-            ).required(),
-        }),
-        pagosnet() {
-            return Joi.object().keys(
-                Object.assign(
-                    {},
-                    this.compliance(),
-                    {
-                        schema: 'BoliviaPagosnet',
-                    }
-                )
-            ).without('schema', R.keys(this.compliance()));
-        },
+    compliance: () => ({
+      city: Joi.string().required(),
+      phone: Joi.string().required(),
+      email: Joi.string().required(),
+      state: Joi.string().required(),
+      stateId: Joi.string().required(),
+      country: Joi.string().required(),
+      countryId: Joi.string().required(),
+      address: Joi.string().required(),
+      lastName: Joi.string().required(),
+      firstName: Joi.string().required(),
+      paymentMethod: Joi.any().allow(
+        ...R.pluck('id')(
+          R.values(
+            defaults.pay.api.DEFAULT_VALUES.paymentMethods.bo,
+          ),
+        ),
+      ).required(),
+    }),
+    pagosnet() {
+      return Joi.object().keys(
+        Object.assign(
+          {},
+          this.compliance(),
+          {
+            schema: 'BoliviaPagosnet',
+          },
+        ),
+      ).without('schema', R.keys(this.compliance()));
     },
+  },
   ec: {
     compliance: () => ({
       city: Joi.string().required(),
@@ -239,11 +239,11 @@ export const CHECKOUT_SCHEMA = {
       countryId: Joi.string().required(),
       firstName: Joi.string().required(),
       paymentMethod: Joi.any().allow(
-        R.pluck('id')(
+        ...R.pluck('id')(
           R.values(
-            defaults.pay.api.DEFAULT_VALUES.paymentMethods.ec
-          )
-        )
+            defaults.pay.api.DEFAULT_VALUES.paymentMethods.ec,
+          ),
+        ),
       ).optional(),
     }),
     safetyPay() {
@@ -254,10 +254,10 @@ export const CHECKOUT_SCHEMA = {
           {
             schema: 'EcuadorSafetyPay',
             paymentType: Joi.any().allow(
-              defaults.pay.api.DEFAULT_VALUES.paymentMethods.ec.safetyPay.types
+              defaults.pay.api.DEFAULT_VALUES.paymentMethods.ec.safetyPay.types,
             ).required(),
-          }
-        )
+          },
+        ),
       ).without('schema', [...R.keys(this.compliance()), ...['paymentType']]);
     },
   },
@@ -277,11 +277,11 @@ export const CHECKOUT_SCHEMA = {
       countryId: Joi.string().required(),
       firstName: Joi.string().required(),
       paymentMethod: Joi.any().allow(
-        R.pluck('id')(
+        ...R.pluck('id')(
           R.values(
-            defaults.pay.api.DEFAULT_VALUES.paymentMethods.pe
-          )
-        )
+            defaults.pay.api.DEFAULT_VALUES.paymentMethods.pe,
+          ),
+        ),
       ).required(),
     }),
     safetyPay() {
@@ -292,10 +292,10 @@ export const CHECKOUT_SCHEMA = {
           {
             schema: 'PeruSafetyPay',
             paymentType: Joi.any().allow(
-              defaults.pay.api.DEFAULT_VALUES.paymentMethods.pe.safetyPay.types
+              defaults.pay.api.DEFAULT_VALUES.paymentMethods.pe.safetyPay.types,
             ).required(),
-          }
-        )
+          },
+        ),
       ).without('schema', [...R.keys(this.compliance()), ...['paymentType']]);
     },
     pagoEfectivo() {
@@ -305,8 +305,8 @@ export const CHECKOUT_SCHEMA = {
           this.compliance(),
           {
             schema: 'PeruPagoEfectivo',
-          }
-        )
+          },
+        ),
       ).without('schema', R.keys(this.compliance()));
     },
   },
@@ -325,11 +325,11 @@ export const CHECKOUT_SCHEMA = {
       countryId: Joi.string().required(),
       firstName: Joi.string().required(),
       paymentMethod: Joi.any().allow(
-        R.pluck('id')(
+        ...R.pluck('id')(
           R.values(
-            defaults.pay.api.DEFAULT_VALUES.paymentMethods.mx
-          )
-        )
+            defaults.pay.api.DEFAULT_VALUES.paymentMethods.mx,
+          ),
+        ),
       ).required(),
     }),
     debitcard() {
@@ -345,8 +345,8 @@ export const CHECKOUT_SCHEMA = {
               cvv: Joi.string().required(),
               expiryDate: Joi.string().required(),
             }).required(),
-          }
-        )
+          },
+        ),
       ).without('schema', [...R.keys(this.compliance()), ...['card']]);
     },
     creditcard() {
@@ -363,8 +363,8 @@ export const CHECKOUT_SCHEMA = {
               cvv: Joi.string().required(),
               expiryDate: Joi.string().required(),
             }).required(),
-          }
-        )
+          },
+        ),
       ).without('schema', [...R.keys(this.compliance()), ...['card']]);
     },
     oxxo() {
@@ -374,8 +374,8 @@ export const CHECKOUT_SCHEMA = {
           this.compliance(),
           {
             schema: 'MexicoOxxo',
-          }
-        )
+          },
+        ),
       ).without('schema', R.keys(this.compliance()));
     },
     spei() {
@@ -385,8 +385,8 @@ export const CHECKOUT_SCHEMA = {
           this.compliance(),
           {
             schema: 'MexicoSpei',
-          }
-        )
+          },
+        ),
       ).without('schema', R.keys(this.compliance()));
     },
   },
@@ -406,11 +406,11 @@ export const CHECKOUT_SCHEMA = {
       countryId: Joi.string().required(),
       firstName: Joi.string().required(),
       paymentMethod: Joi.any().allow(
-        R.pluck('id')(
+        ...R.pluck('id')(
           R.values(
-            defaults.pay.api.DEFAULT_VALUES.paymentMethods.br
-          )
-        )
+            defaults.pay.api.DEFAULT_VALUES.paymentMethods.br,
+          ),
+        ),
       ).required(),
     }),
     creditcard() {
@@ -426,8 +426,8 @@ export const CHECKOUT_SCHEMA = {
               cvv: Joi.string().required(),
               expiryDate: Joi.string().required(),
             }).required(),
-          }
-        )
+          },
+        ),
       ).without('schema', [...R.keys(this.compliance()), ...['card']]);
     },
     tef() {
@@ -438,14 +438,14 @@ export const CHECKOUT_SCHEMA = {
           {
             schema: 'BrazilTef',
             paymentType: Joi.any().allow(
-              R.pluck('label')(
+              ...R.pluck('label')(
                 R.values(
-                  defaults.pay.api.DEFAULT_VALUES.paymentMethods.br.tef.types
-                )
-              )
+                  defaults.pay.api.DEFAULT_VALUES.paymentMethods.br.tef.types,
+                ),
+              ),
             ).required(),
-          }
-        )
+          },
+        ),
       ).without('schema', [...R.keys(this.compliance()), ...['paymentType']]);
     },
     boleto() {
@@ -453,8 +453,8 @@ export const CHECKOUT_SCHEMA = {
         Object.assign(
           {},
           this.compliance(),
-          { schema: 'BrazilBoleto' }
-        )
+          { schema: 'BrazilBoleto' },
+        ),
       ).without('schema', R.keys(this.compliance()));
     },
     banktransfer() {
@@ -462,8 +462,8 @@ export const CHECKOUT_SCHEMA = {
         Object.assign(
           {},
           this.compliance(),
-          { schema: 'BrazilBankTransfer' }
-        )
+          { schema: 'BrazilBankTransfer' },
+        ),
       ).without('schema', R.keys(this.compliance()));
     },
   },

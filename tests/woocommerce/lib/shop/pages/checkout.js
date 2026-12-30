@@ -1,4 +1,4 @@
-import R from 'ramda';
+import * as R from 'ramda';
 import { pay } from '../../../../defaults';
 import { CHECKOUT_SCHEMA } from '../../schemas/checkout';
 import { waitUrlHas, validateSchema } from '../../../../utils';

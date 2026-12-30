@@ -1,6 +1,6 @@
 /* global Cypress */
 
-import R from 'ramda';
+import * as R from 'ramda';
 import defaults from '../../defaults';
 import { composeName } from '../../utils';
 

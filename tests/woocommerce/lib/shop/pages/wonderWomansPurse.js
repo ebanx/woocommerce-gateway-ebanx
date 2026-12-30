@@ -1,6 +1,6 @@
 /* global Cypress */
 
-import R from 'ramda';
+import * as R from 'ramda';
 
 const payNow = Symbol('payNow');
 const onClick = Symbol('onClick');

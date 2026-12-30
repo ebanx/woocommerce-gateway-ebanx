@@ -1,6 +1,6 @@
 /* global Cypress, it, describe, before, context, cy */
 
-import R from 'ramda';
+import * as R from 'ramda';
 import Faker from 'faker';
 import defaults from '../../../../defaults';
 import {assertUrlStatus} from '../../../../utils';
