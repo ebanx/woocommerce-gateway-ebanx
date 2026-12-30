@@ -1,5 +1,14 @@
 # CHANGELOG
 
+# 2.1.2
+* Harden authorization for saved-card actions in My Account and One-Click checkout, and restrict payment redirects to trusted destinations.
+* Protect order-received vouchers and sanitize checkout notices.
+* Use the `manage_woocommerce` capability for manual capture rather than requiring the Administrator role.
+* Use WooCommerce order APIs for High-Performance Order Storage (HPOS), and enforce order-level permissions when saving Payment by Link settings.
+* Harden database queries and order lookups while retaining compatibility with WordPress versions before 6.2.
+* Fix PHP 8.2–8.5 compatibility by declaring gateway and plugin properties explicitly and handling missing checkout document fields.
+* Keep declined subscription renewals in the failed state without firing WooCommerce’s payment-complete hook.
+
 # 2.1.1
 * Fix PHP 8+ fatal `TypeError` by declaring statically hooked callbacks (`WC_EBANX_Checker::validate_document`, `WC_EBANX_Capture_Payment::add_auto_capture_dropdown`, and `WC_EBANX_Capture_Payment::capture_from_order_dropdown`) as `static`.
 * Fix PHP 8+ compatibility issues in manual capture (`$payment_data['payment']['country']`), HPOS/null `$theorder` handling, missing settings array keys, `save_post` non-order guard, and explicit nullable `Throwable` parameter.
