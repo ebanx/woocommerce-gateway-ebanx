@@ -21,8 +21,10 @@
     "lint:eslint": "eslint",
     "lint:js": "npm run lint:eslint -- \"**/*.js\"",
     "lint:staged": "lint-staged",
+    "test:toolchain": "node --test toolchain/*.test.mjs",
     "cypress:install": "cypress install",
-    "cypress:verify": "cypress verify"
+    "cypress:verify": "cypress verify",
+    "test:cypress:compatibility": "cypress run --project ./woocommerce --config-file cypress.verify.config.cjs --browser chrome"
   },
   "lint-staged": {
     "*.js": "eslint"
