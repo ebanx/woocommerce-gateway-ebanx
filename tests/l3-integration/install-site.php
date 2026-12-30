@@ -100,6 +100,12 @@ update_option( 'woocommerce_currency', 'BRL' );
 update_option( 'woocommerce_default_country', 'BR:PR' );
 update_option( 'woocommerce_coming_soon', 'no' );
 update_option( 'woocommerce_store_pages_only', 'no' );
+update_option( 'woocommerce_show_marketplace_suggestions', 'no' );
+update_option( 'woocommerce_allow_tracking', 'no' );
+// Prevent WooCommerce core admin inbox-notification pollers (e.g. WC 5.7) from phoning woocommerce.com during L3 runs.
+set_transient( 'wc_remote_inbox_notifications_specs', array(), DAY_IN_SECONDS );
+set_transient( 'woocommerce_admin_remote_inbox_notifications_specs', array(), DAY_IN_SECONDS );
+set_transient( 'woocommerce_admin_payment_gateway_suggestions_specs', array(), DAY_IN_SECONDS );
 
 if ( 'hpos' === $storage_mode ) {
 	update_option( 'woocommerce_custom_orders_table_enabled', 'yes' );
